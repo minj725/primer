@@ -13,9 +13,9 @@ window.PRIMER_NAV = {
   version: 1,
   services: [
     { id: 'meonjakgi', name: '먼작기', desc: '작년 기출 변형 N제와 4초 O/X 릴스', url: 'https://minj725.github.io/primer/' },
-    { id: 'cloverdrive', name: 'CloverDrive', desc: '과목과 주차별로 모은 강의 녹음', url: 'https://minj725.github.io/primer/cloverdrive/' }
-    // Notes Live는 서버 연결 뒤 배포(#18)하는 날 아래 줄의 // 를 지우고 위 줄 끝에 쉼표를 붙입니다.
-    // { id: 'notes-live', name: 'Notes Live', desc: '수업 들으며 쓰는 필기', url: 'https://minj725.github.io/primer/notes-live/' }
+    { id: 'cloverdrive', name: 'CloverDrive', desc: '과목과 주차별로 모은 강의 녹음', url: 'https://minj725.github.io/primer/cloverdrive/' },
+    // soon: true 면 흐리게 "준비 중"으로 보이고 눌리지 않습니다. Notes Live 배포(#18) 날 soon: true 를 지웁니다.
+    { id: 'notes-live', name: 'Notes Live', desc: '수업 들으며 쓰는 필기', url: 'https://minj725.github.io/primer/notes-live/', soon: true }
   ]
 };
 
@@ -36,7 +36,8 @@ window.PRIMER_NAV = {
         id: typeof it.id === 'string' ? it.id : '',
         name: it.name,
         desc: typeof it.desc === 'string' ? it.desc : '',
-        url: it.url
+        url: it.url,
+        soon: it.soon === true
       });
     });
     return out;
@@ -56,6 +57,12 @@ window.PRIMER_NAV = {
     '.btn:hover,.btn[aria-expanded="true"]{background:var(--_as);border-color:var(--_a)}',
     '.btn:focus-visible{outline:2px solid var(--_a);outline-offset:2px}',
     '.btn svg{width:16px;height:16px;display:block}',
+    '.btn.look-logo,.btn.look-text,.btn.look-grid{width:auto;gap:4px;padding:0 9px 0 5px}',
+    '.btn.look-text,.btn.look-grid{padding:0 9px 0 11px}',
+    '.btn svg.logo{width:24px;height:24px}',
+    '.btn svg.chev{width:12px;height:12px;color:var(--_m);transition:transform .15s}',
+    '.btn[aria-expanded="true"] svg.chev{transform:rotate(180deg)}',
+    '.lt{font-weight:800;font-size:14px;letter-spacing:-.01em;color:var(--_i)}',
     '.panel{position:absolute;right:0;top:calc(100% + 8px);z-index:1000;width:288px;max-width:calc(100vw - 24px);',
     'background:var(--_s);color:var(--_i);border:1px solid var(--_l);border-radius:14px;box-shadow:var(--_sh);',
     'padding:6px;display:flex;flex-direction:column;gap:2px;text-align:left;font-size:14px;line-height:1.45}',
@@ -72,6 +79,13 @@ window.PRIMER_NAV = {
     '.here{font-size:12px;font-weight:700;color:var(--_a);background:var(--_as);border-radius:999px;padding:3px 10px}',
     '.go{width:16px;height:16px;color:var(--_m)}',
     '.row[aria-current="page"]{cursor:default}',
+    '.sep{height:1px;background:var(--_l);margin:4px 8px}',
+    '.trow{width:100%;border:0;background:transparent;font:inherit;text-align:left;cursor:pointer;min-height:44px}',
+    '.sw{grid-column:2;grid-row:1;position:relative;width:38px;height:22px;border-radius:999px;background:var(--_l);transition:background-color .15s}',
+    '.sw::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--_s);box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s}',
+    '.trow[aria-checked="true"] .sw{background:var(--_a)}',
+    '.trow[aria-checked="true"] .sw::after{transform:translateX(16px)}',
+    '.row.soon{cursor:default;opacity:.55}.row.soon:hover{background:transparent}.row.soon .here{color:var(--_m);background:transparent;border:1px solid var(--_l)}',
     '.row[aria-current="page"]:hover{background:transparent}',
     '@media (prefers-reduced-motion:no-preference){.panel:not([hidden]){animation:pin .14s ease-out}',
     '@keyframes pin{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}}'
@@ -80,7 +94,39 @@ window.PRIMER_NAV = {
   var DOTS = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="currentColor">' +
     [2, 8, 14].map(function (y) { return [2, 8, 14].map(function (x) { return '<circle cx="' + x + '" cy="' + y + '" r="1.6"/>'; }).join(''); }).join('') +
     '</svg>';
+  // 버튼 모양(look): logo = P_ 로고 + 꺾쇠, text = "Primer" 글자 + 꺾쇠, grid = 네모 4칸 + 꺾쇠(기본, 민재 선택 2026-12-06), dots = 예전 점 9개
+  var LOGO = '<svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="5.5" fill="#e8dcd3"/>' +
+    '<path d="M5.2 4.6h6.1c3.1 0 5 1.8 5 4.6s-1.9 4.6-5 4.6H8.3v5.6H5.2zM8.3 7.3v3.8h2.8c1.3 0 2-.7 2-1.9s-.7-1.9-2-1.9z" fill="#8b0029"/>' +
+    '<rect x="13.4" y="16.6" width="6.4" height="2.2" rx=".4" fill="#0fa3a3"/></svg>';
+  var GRID = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><rect x="1.5" y="1.5" width="5.5" height="5.5" rx="1.6"/><rect x="9" y="1.5" width="5.5" height="5.5" rx="1.6"/><rect x="1.5" y="9" width="5.5" height="5.5" rx="1.6"/><rect x="9" y="9" width="5.5" height="5.5" rx="1.6" opacity=".45"/></svg>';
+  var CHEV = '<svg class="chev" viewBox="0 0 12 12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5 6 7.5 9 4.5"/></svg>';
   var ARROW = '<svg class="go" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h6.5V10M12.5 3.5 4 12"/></svg>';
+
+  var THEME_KEY = 'primer_theme_v1';
+  function isDark() { return document.documentElement.getAttribute('data-theme') === 'dark'; }
+  function applyTheme(t) {
+    if (t === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+    else document.documentElement.setAttribute('data-theme', 'light');
+    try { document.dispatchEvent(new CustomEvent('primer-theme-change', { detail: { theme: t } })); } catch (e) {}
+  }
+  function setTheme(t) {
+    try { localStorage.setItem(THEME_KEY, t); } catch (e) {}
+    applyTheme(t);
+  }
+  var following = false;
+  function followSystem() {
+    if (following) return;
+    following = true;
+    try {
+      var mq = matchMedia('(prefers-color-scheme: dark)');
+      var on = function () {
+        var saved = null;
+        try { saved = localStorage.getItem(THEME_KEY); } catch (e) {}
+        if (!saved) applyTheme(mq.matches ? 'dark' : 'light');
+      };
+      if (mq.addEventListener) mq.addEventListener('change', on); else if (mq.addListener) mq.addListener(on);
+    } catch (e) {}
+  }
 
   class PrimerSwitcher extends HTMLElement {}
 
@@ -98,7 +144,7 @@ window.PRIMER_NAV = {
     var self = this;
     var current = this.getAttribute('current') || '';
     var services = cleanServices(window.PRIMER_NAV && window.PRIMER_NAV.services);
-    var others = services.filter(function (s) { return s.id !== current; });
+    var others = services.filter(function (s) { return s.id !== current && !s.soon; });
     // 갈 곳이 자기 하나뿐이면 버튼을 숨긴다
     if (!others.length) { this.hidden = true; return; }
     this.hidden = false;
@@ -117,7 +163,9 @@ window.PRIMER_NAV = {
     btn.setAttribute('aria-haspopup', 'true');
     btn.setAttribute('aria-expanded', 'false');
     btn.setAttribute('aria-controls', 'primer-nav-panel');
-    btn.innerHTML = DOTS;
+    var look = this.getAttribute('look') || 'grid';
+    btn.className = 'btn look-' + look;
+    btn.innerHTML = look === 'grid' ? GRID + CHEV : look === 'text' ? '<span class="lt">Primer</span>' + CHEV : look === 'dots' ? DOTS : LOGO + CHEV;
     root.appendChild(btn);
 
     var panel = document.createElement('div');
@@ -147,6 +195,18 @@ window.PRIMER_NAV = {
         ds.textContent = sv.desc;
         a.appendChild(ds);
       }
+      if (sv.soon && sv.id !== current) {
+        var na = document.createElement('div');
+        na.className = 'row soon';
+        na.setAttribute('aria-disabled', 'true');
+        while (a.firstChild) na.appendChild(a.firstChild);
+        var soon = document.createElement('span');
+        soon.className = 'here';
+        soon.textContent = '준비 중';
+        na.appendChild(soon);
+        panel.appendChild(na);
+        return;
+      }
       if (sv.id && sv.id === current) {
         a.setAttribute('aria-current', 'page');
         var here = document.createElement('span');
@@ -165,6 +225,31 @@ window.PRIMER_NAV = {
       }
       panel.appendChild(a);
     });
+    // theme-toggle 속성이 있는 서비스(CloverDrive, Notes Live)는 창 맨 아래에 다크 화면 스위치를 둔다.
+    // 고른 값은 primer_theme_v1 에 저장하고, 고른 적이 없으면 기기 설정을 따른다. 먼작기는 자기 버튼을 쓴다.
+    if (this.hasAttribute('theme-toggle')) {
+      var sep = document.createElement('div');
+      sep.className = 'sep';
+      panel.appendChild(sep);
+      var tr = document.createElement('button');
+      tr.type = 'button';
+      tr.className = 'row trow';
+      tr.setAttribute('role', 'switch');
+      var tl = document.createElement('span');
+      tl.className = 'name';
+      tl.textContent = '다크 화면';
+      tr.appendChild(tl);
+      var sw = document.createElement('span');
+      sw.className = 'sw';
+      sw.setAttribute('aria-hidden', 'true');
+      tr.appendChild(sw);
+      var sync = function () { tr.setAttribute('aria-checked', String(isDark())); };
+      sync();
+      tr.addEventListener('click', function () { setTheme(isDark() ? 'light' : 'dark'); sync(); });
+      document.addEventListener('primer-theme-change', sync);
+      panel.appendChild(tr);
+      followSystem();
+    }
     root.appendChild(panel);
 
     this._btn = btn;
@@ -175,7 +260,7 @@ window.PRIMER_NAV = {
     });
     panel.addEventListener('keydown', function (e) {
       if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-      var rows = Array.prototype.slice.call(panel.querySelectorAll('a.row'));
+      var rows = Array.prototype.slice.call(panel.querySelectorAll('a.row,button.row'));
       var i = rows.indexOf(root.activeElement);
       if (i < 0) return;
       e.preventDefault();

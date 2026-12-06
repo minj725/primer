@@ -7,13 +7,15 @@
     <link rel="icon" type="image/png" href="./assets/favicon-Bm4A_9eh.png" />
     <link rel="apple-touch-icon" href="./assets/favicon-Bm4A_9eh.png" />
     <title>CloverDrive - a Primer project</title>
+    <!-- 다크 화면: 고른 값(primer_theme_v1, Notes Live와 같이 씀)이 없으면 기기 설정을 따른다. 깜빡임 없게 맨 먼저 -->
+    <script>try{var t=localStorage.getItem("primer_theme_v1");if(!t&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches)t="dark";document.documentElement.setAttribute("data-theme",t==="dark"?"dark":"light")}catch(e){}</script>
     <!-- Primer 공통 글꼴: 먼작기와 같은 IBM Plex Sans KR(본문), Gothic A1(제목). 글꼴을 못 받아도 화면이 늦게 뜨지 않게 나중에 붙인다 -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@500&family=Gothic+A1:wght@800;900&display=swap" media="print" onload="this.media='all'" />
     <!-- Primer 서비스 목록과 전환 버튼. 목록은 저장소 맨 위 primer-nav.js 한 곳에서 고친다 -->
     <script src="/primer/primer-nav.js" defer></script>
-    <script type="module" crossorigin src="./assets/index-C_6MHAKR.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-CEvfdRZa.css">
+    <script type="module" crossorigin src="./assets/index-DoxuIfBq.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-BSyJA5qs.css">
   </head>
   <body>
     <div id="root"></div>
