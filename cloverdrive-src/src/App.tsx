@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Theme } from '@astryxdesign/core/theme';
+import { usePrimerTheme } from './utils/primerTheme';
 import { neutralTheme } from '@astryxdesign/theme-neutral/built';
 import { AdminModal } from './components/AdminModal';
 import { EditRecordingModal } from './components/EditRecordingModal';
@@ -38,6 +39,7 @@ import { matchesHangulQuery } from './utils/hangulSearch';
 import { extractPrimaryWeekNumber, getWeekDisplayLabel } from './utils/ranking';
 
 export function App() {
+  const themeMode = usePrimerTheme();
   const initialLocal = useMemo(() => loadLocalSnapshot(), []);
 
   const [subjects, setSubjects] = useState<Subject[]>(initialLocal.subjects);
@@ -354,7 +356,7 @@ export function App() {
   const currentSubject = subjects.find((s) => s.id === selectedSubjectId);
 
   return (
-    <Theme theme={neutralTheme} mode="light">
+    <Theme theme={neutralTheme} mode={themeMode}>
       <div className={`rec-app-shell ${tabHidden ? 'rec-paused-animations' : ''}`}>
         <Header
           isAdmin={isAdmin}

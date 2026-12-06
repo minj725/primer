@@ -1,4 +1,5 @@
 /* Dual Design Tokens: 시안 A (Astryx 뉴트럴) & 시안 B (Primer 크림슨) */
+/* 2026-12-06: Primer 크림슨 값을 먼작기와 같은 Primer 공통 색, 글꼴로 맞춤 */
 
 :root,
 html[data-design="astryx-neutral"] {
@@ -23,41 +24,85 @@ html[data-design="astryx-neutral"] {
 }
 
 html[data-design="primer-crimson"] {
-  --rec-bg: #f6f4f0;
-  --rec-surface: #ffffff;
-  --rec-surface-muted: #edeae3;
-  --rec-border: rgba(34, 26, 28, 0.11);
-  --rec-border-strong: #d7cfd1;
-  --rec-text: #221a1c;
-  --rec-text-muted: #615055;
-  --rec-accent: #8b0029;
+  /* Primer 공통 색 이름: 전환 버튼 같은 공용 부품이 읽는다 */
+  --primer-bg: #f1eee8;
+  --primer-surface: #ffffff;
+  --primer-ink: #221a1c;
+  --primer-muted: #6f6467;
+  --primer-line: #ddd6cc;
+  --primer-accent: #8b0029;
+  --primer-accent-soft: #f3e2e7;
+  --primer-font-body: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+  --primer-font-display: "Gothic A1", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  --primer-font-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+
+  --rec-bg: var(--primer-bg);
+  --rec-surface: var(--primer-surface);
+  --rec-surface-muted: #f7f4ef;
+  --rec-border: var(--primer-line);
+  --rec-border-strong: #cfc5ba;
+  --rec-text: var(--primer-ink);
+  --rec-text-muted: var(--primer-muted);
+  --rec-accent: var(--primer-accent);
   --rec-accent-hover: #6e0020;
-  --rec-accent-soft: #fdf2f5;
+  --rec-accent-soft: var(--primer-accent-soft);
   --rec-on-accent: #ffffff;
   --rec-best-bg: #fffbfc;
   --rec-best-border: #8b0029;
   --rec-best-badge-bg: #8b0029;
   --rec-best-badge-text: #ffffff;
-  --rec-like-active-bg: #fdf2f5;
+  --rec-like-active-bg: var(--primer-accent-soft);
   --rec-like-active-text: #8b0029;
-  --rec-like-active-border: #f0c2cf;
+  --rec-like-active-border: #e9bccb;
 }
 
 html[data-design="primer-crimson"] [data-astryx-theme="neutral"] {
-  --color-background-body: #f6f4f0;
-  --color-background-surface: #ffffff;
-  --color-background-card: #ffffff;
-  --color-background-popover: #ffffff;
-  --color-background-muted: #edeae3;
-  --color-accent: #8b0029;
-  --color-accent-muted: #f7dce3;
-  --color-text-accent: #8b0029;
-  --color-icon-accent: #8b0029;
+  --color-background-body: var(--primer-bg);
+  --color-background-surface: var(--primer-surface);
+  --color-background-card: var(--primer-surface);
+  --color-background-popover: var(--primer-surface);
+  --color-background-muted: #f7f4ef;
+  --color-accent: var(--primer-accent);
+  --color-accent-muted: var(--primer-accent-soft);
+  --color-text-accent: var(--primer-accent);
+  --color-icon-accent: var(--primer-accent);
   --color-on-accent: #ffffff;
-  --color-text-primary: #221a1c;
-  --color-text-secondary: #615055;
-  --color-border: rgba(34, 26, 28, 0.11);
-  --color-border-emphasized: #d7cfd1;
+  --color-text-primary: var(--primer-ink);
+  --color-text-secondary: var(--primer-muted);
+  --color-border: var(--primer-line);
+  --color-border-emphasized: #cfc5ba;
+  /* Astryx 부품(버튼, 제목, 입력칸)도 Primer 글꼴을 쓴다 */
+  --font-family-body: var(--primer-font-body);
+  --font-family-heading: var(--primer-font-body);
+}
+
+/* 다크 화면 (2026-12-06): 먼작기 다크와 같은 값 */
+html[data-design="primer-crimson"][data-theme="dark"] {
+  color-scheme: dark;
+  --primer-bg: #160d10;
+  --primer-surface: #21151a;
+  --primer-ink: #ece8e3;
+  --primer-muted: #a69a9d;
+  --primer-line: #3a2a30;
+  --primer-accent: #d6496f;
+  --primer-accent-soft: #3a1823;
+  --rec-surface-muted: #2a1b21;
+  --rec-border-strong: #4a363d;
+  --rec-accent-hover: #e0627f;
+  --rec-best-bg: #26141a;
+  --rec-best-border: #d6496f;
+  --rec-best-badge-bg: #d6496f;
+  --rec-like-active-text: #f08aa5;
+  --rec-like-active-border: #5a2a38;
+}
+
+html[data-design="primer-crimson"][data-theme="dark"] [data-astryx-theme="neutral"] {
+  --color-background-muted: #2a1b21;
+  --color-border-emphasized: #4a363d;
+}
+
+html[data-design="primer-crimson"] body {
+  font-family: var(--primer-font-body);
 }
 
 *,
@@ -121,18 +166,56 @@ body {
 }
 
 .rec-brand-mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 7px;
-  background: var(--rec-accent);
-  color: var(--rec-on-accent);
-  font-weight: 800;
-  font-size: 13px;
-  letter-spacing: -0.02em;
+  display: block;
+  width: 30px;
+  height: 30px;
+  border-radius: 22%;
   flex-shrink: 0;
+  align-self: center;
+}
+
+/* 서비스 이름은 먼작기 로고처럼 Gothic A1 굵은 글씨 */
+html[data-design="primer-crimson"] .rec-brand-row .astryx-heading {
+  font-family: var(--primer-font-display);
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+
+.rec-brand-row {
+  align-items: center;
+}
+
+/* 전환 버튼은 늘 오른쪽 위. 폰에서는 이름 줄 오른쪽에 두고 올리기, 관리자 버튼은 다음 줄로 */
+.rec-brand {
+  flex: 1 1 auto;
+}
+
+.rec-header-switcher {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+}
+
+/* Primer 글꼴(IBM Plex Sans KR)은 글자 폭이 조금 넓어서, 좁은 폰(320px)에서 검색칸이 판을 밀어내지 않게 */
+.rec-workspace-grid > *,
+.rec-nav-panel input {
+  min-width: 0;
+}
+
+@media (max-width: 560px) {
+  .rec-brand {
+    order: 1;
+    flex-basis: 0;
+  }
+
+  .rec-header-switcher {
+    order: 2;
+  }
+
+  .rec-header-controls {
+    order: 3;
+    flex-basis: 100%;
+  }
 }
 
 .rec-brand-sub {
@@ -168,7 +251,7 @@ body {
 .rec-nav-panel {
   background: var(--rec-surface);
   border: 1px solid var(--rec-border);
-  border-radius: 12px;
+  border-radius: 14px;
   padding: 16px;
   display: flex;
   flex-direction: column;
@@ -264,7 +347,7 @@ body {
 .rec-card {
   background: var(--rec-surface);
   border: 1px solid var(--rec-border);
-  border-radius: 12px;
+  border-radius: 14px;
   padding: 16px;
   display: flex;
   flex-direction: column;

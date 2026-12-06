@@ -1,6 +1,7 @@
 import { Button } from '@astryxdesign/core/Button';
 import { Heading } from '@astryxdesign/core/Heading';
 import { APP_NAME, APP_SUBTITLE } from '../config/app';
+import primerLogo from '../../favicon.png';
 
 interface HeaderProps {
   isAdmin: boolean;
@@ -14,9 +15,7 @@ export function Header({ isAdmin, onOpenUpload, onOpenAdmin }: HeaderProps) {
       <div className="rec-container rec-header-inner">
         <div className="rec-brand">
           <div className="rec-brand-row">
-            <span className="rec-brand-mark" aria-hidden="true">
-              P_
-            </span>
+            <img className="rec-brand-mark" src={primerLogo} alt="" width={30} height={30} />
             <Heading level={3} accessibilityLevel={1} weight="bold">
               {APP_NAME}
             </Heading>
@@ -38,6 +37,11 @@ export function Header({ isAdmin, onOpenUpload, onOpenAdmin }: HeaderProps) {
             label={isAdmin ? '관리자 중' : '관리자'}
             onClick={onOpenAdmin}
           />
+        </div>
+
+        {/* Primer 서비스 전환 버튼: 모양과 목록은 저장소 맨 위 primer-nav.js 에서 그린다 */}
+        <div className="rec-header-switcher">
+          <primer-switcher current="cloverdrive" theme-toggle=""></primer-switcher>
         </div>
       </div>
     </header>
