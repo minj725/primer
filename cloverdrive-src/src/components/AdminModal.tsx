@@ -73,9 +73,9 @@ const REVERT_ERROR_TEXT: Record<RevertResult, string> = {
   LOG_NOT_FOUND: '이 기록을 찾지 못했어요. 새로고침해 주세요.',
   ALREADY_REVERTED: '이미 되돌린 기록이에요.',
   RECORDING_GONE: '이 기록의 녹음이 더 이상 없어요.',
-  NO_SNAPSHOT: '이 기록은 바뀌기 전 내용이 저장되기 전(261206a 이전)에 생겨서 자동으로 되돌릴 수 없어요. 카드 메뉴에서 직접 고쳐 주세요.',
+  NO_SNAPSHOT: '이 기록은 바뀌기 전 내용이 저장되기 전(261206b 이전)에 생겨서 자동으로 되돌릴 수 없어요. 카드 메뉴에서 직접 고쳐 주세요.',
   NOT_REVERTIBLE: '이 기록은 되돌릴 수 없어요.',
-  NEEDS_MIGRATION: '서버에 되돌리기 기능이 아직 없어요. Supabase에서 migration_261206a.sql을 먼저 실행해 주세요.',
+  NEEDS_MIGRATION: '서버에 되돌리기 기능이 아직 없어요. Supabase에서 migration_261206b.sql을 먼저 실행해 주세요.',
   ERROR: '되돌리지 못했어요. 잠시 후 다시 시도해 주세요.',
 };
 

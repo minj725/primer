@@ -1,4 +1,4 @@
--- CloverDrive Build 261206a Migration
+-- CloverDrive Build 261206b Migration
 -- 목적: 관리자가 이미 있는 녹음을 실수로 또 추가했을 때, 로그에서 보고 되돌릴 수 있게 한다.
 -- 1) recordings: 누가 올렸는지 구분하는 칸 (added_by = 'user' | 'admin', submitter_key = 기기 키)
 -- 2) activity_logs: 바뀌기 전/후 내용(before_data, after_data)과 되돌림 표시(reverted_at)

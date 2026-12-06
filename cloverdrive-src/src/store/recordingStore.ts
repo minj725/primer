@@ -870,7 +870,7 @@ export async function adminRevertActivityAsync(pin: string, logId: string): Prom
       p_log_id: logId,
     });
     if (error) {
-      // 함수가 없으면 마이그레이션(migration_261206a.sql)을 아직 안 돌린 것
+      // 함수가 없으면 마이그레이션(migration_261206b.sql)을 아직 안 돌린 것
       if (error.code === 'PGRST202' || error.code === '42883') return 'NEEDS_MIGRATION';
       return 'ERROR';
     }
