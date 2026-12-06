@@ -1,0 +1,7 @@
+node_modules/
+dist/
+cloverdrive/
+.env.local
+.env.*.local
+KakaoTalk_*.csv
+.DS_Store
