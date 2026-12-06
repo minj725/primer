@@ -6,8 +6,10 @@ import type {
   AppSettings,
   Like,
   Recording,
+  RecordingAddedBy,
   RecordingSource,
   RecordingTag,
+  RevertResult,
   Subject,
   SubjectCategory,
   SubjectSlot,
@@ -187,6 +189,7 @@ interface DbRecordingRow {
   note: string | null;
   source: string;
   hidden: boolean;
+  added_by?: string | null;
   created_at: string;
 }
 
@@ -225,8 +228,53 @@ function mapDbRecording(row: DbRecordingRow): Recording {
     note: row.note ?? undefined,
     source,
     hidden: row.hidden,
+    addedBy: row.added_by === 'admin' ? 'admin' : 'user',
     createdAt: row.created_at,
   };
+}
+
+/** 새 칸(added_by 등)이 DB에 아직 없을 때 나는 오류인지 (마이그레이션 전) */
+function isMissingColumnError(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false;
+  if (error.code === 'PGRST204' || error.code === '42703') return true;
+  const msg = error.message ?? '';
+  return msg.includes('added_by') || msg.includes('submitter_key');
+}
+
+export interface AddOptions {
+  /** 관리자 모드에서 올리는지. 로그에 '관리자'로 남고 나중에 골라 되돌릴 수 있다 */
+  asAdmin?: boolean;
+}
+
+function toDbInsertRow(input: Omit<Recording, 'id' | 'createdAt'>, opts: AddOptions) {
+  return {
+    url: input.url,
+    subject: input.subject,
+    week: input.week,
+    week_label: input.weekLabel ?? null,
+    lecture_date: input.lectureDate,
+    professor: input.professor ?? null,
+    recorder: input.recorder || '익명',
+    duration_min: input.durationMin,
+    tags: input.tags,
+    note: input.note ?? null,
+    source: input.source,
+    added_by: (opts.asAdmin ? 'admin' : 'user') as RecordingAddedBy,
+    submitter_key: getOrCreateVoterKey(),
+  };
+}
+
+function withoutNewColumns<T extends { added_by?: unknown; submitter_key?: unknown }>(row: T) {
+  const { added_by: _a, submitter_key: _b, ...rest } = row;
+  return rest;
+}
+
+function weekLabelOf(rec: Recording): string {
+  return rec.weekLabel || (rec.week ? `${rec.week}주차` : '1주차');
+}
+
+function snapshotOf(rec: Recording): Record<string, unknown> {
+  return JSON.parse(JSON.stringify(rec)) as Record<string, unknown>;
 }
 
 export async function loadAllData(): Promise<StoreSnapshot> {
@@ -281,6 +329,8 @@ function appendLocalActivityLog(entry: {
   weekLabel?: string | null;
   summary: string;
   source: string;
+  beforeData?: Record<string, unknown> | null;
+  afterData?: Record<string, unknown> | null;
 }): void {
   const existing = safeReadJson<ActivityLog[]>(KEYS.logs, []);
   const next: ActivityLog = {
@@ -293,6 +343,9 @@ function appendLocalActivityLog(entry: {
     summary: entry.summary,
     source: entry.source,
     createdAt: new Date().toISOString(),
+    beforeData: entry.beforeData ?? null,
+    afterData: entry.afterData ?? null,
+    revertedAt: null,
   };
   safeWriteJson(KEYS.logs, [next, ...existing].slice(0, 300));
 }
@@ -301,8 +354,24 @@ function getLocalSubjectName(subjects: Subject[], subjectId: string): string {
   return subjects.find((s) => s.id === subjectId)?.name ?? subjectId;
 }
 
+function logLocalCreate(subjects: Subject[], created: Recording): void {
+  const weekLbl = weekLabelOf(created);
+  const isAdmin = created.addedBy === 'admin';
+  appendLocalActivityLog({
+    action: 'create',
+    actor: isAdmin ? '관리자' : created.recorder || '익명',
+    recordingId: created.id,
+    subjectId: created.subject,
+    weekLabel: weekLbl,
+    summary: `${getLocalSubjectName(subjects, created.subject)} ${weekLbl} 녹음 등록 (녹음자 ${created.recorder || '익명'})${isAdmin ? ' 관리자가 등록' : ''}`,
+    source: isAdmin ? 'admin' : created.source,
+    afterData: snapshotOf(created),
+  });
+}
+
 export async function addRecordingAsync(
   input: Omit<Recording, 'id' | 'createdAt'>,
+  opts: AddOptions = {},
 ): Promise<{ ok: true; recording: Recording } | { ok: false; error: string }> {
   if (!supabase) {
     const snap = loadLocalSnapshot();
@@ -311,6 +380,7 @@ export async function addRecordingAsync(
     }
     const created: Recording = {
       ...input,
+      addedBy: opts.asAdmin ? 'admin' : 'user',
       id: createId('rec'),
       createdAt: new Date().toISOString(),
     };
@@ -318,36 +388,19 @@ export async function addRecordingAsync(
     if (!saved) {
       return { ok: false, error: '브라우저 저장 공간에 기록을 저장하지 못했어요.' };
     }
-    const weekLbl = created.weekLabel || (created.week ? `${created.week}주차` : '1주차');
-    appendLocalActivityLog({
-      action: 'create',
-      actor: created.recorder || '익명',
-      recordingId: created.id,
-      subjectId: created.subject,
-      weekLabel: weekLbl,
-      summary: `${getLocalSubjectName(snap.subjects, created.subject)} ${weekLbl} 녹음 등록 (녹음자 ${created.recorder || '익명'})`,
-      source: created.source,
-    });
+    logLocalCreate(snap.subjects, created);
     return { ok: true, recording: created };
   }
 
-  const { data, error } = await supabase
-    .from('recordings')
-    .insert({
-      url: input.url,
-      subject: input.subject,
-      week: input.week,
-      week_label: input.weekLabel ?? null,
-      lecture_date: input.lectureDate,
-      professor: input.professor ?? null,
-      recorder: input.recorder || '익명',
-      duration_min: input.durationMin,
-      tags: input.tags,
-      note: input.note ?? null,
-      source: input.source,
-    })
-    .select('*')
-    .single();
+  const row = toDbInsertRow(input, opts);
+  let { data, error } = await supabase.from('recordings').insert(row).select('*').single();
+  if (isMissingColumnError(error)) {
+    ({ data, error } = await supabase
+      .from('recordings')
+      .insert(withoutNewColumns(row))
+      .select('*')
+      .single());
+  }
 
   if (error) {
     if (error.code === '23505') {
@@ -396,6 +449,8 @@ export async function updateRecordingMetadataAsync(
       weekLabel: weekLbl,
       summary: `${getLocalSubjectName(snap.subjects, updated.subject)} ${weekLbl} 정보 갱신 (녹음자 ${updated.recorder || '익명'})`,
       source: 'bookmarklet',
+      beforeData: snapshotOf(prev),
+      afterData: snapshotOf(updated),
     });
     return { ok: true, recording: updated };
   }
@@ -422,6 +477,7 @@ export async function updateRecordingMetadataAsync(
 
 export async function addRecordingsBatchAsync(
   inputs: Omit<Recording, 'id' | 'createdAt'>[],
+  opts: AddOptions = {},
 ): Promise<{ added: Recording[]; skippedCount: number }> {
   if (!supabase) {
     const snap = loadLocalSnapshot();
@@ -437,6 +493,7 @@ export async function addRecordingsBatchAsync(
       existingUrls.add(input.url);
       added.push({
         ...input,
+        addedBy: opts.asAdmin ? 'admin' : 'user',
         id: createId('rec'),
         createdAt: new Date().toISOString(),
       });
@@ -444,6 +501,7 @@ export async function addRecordingsBatchAsync(
 
     if (added.length > 0) {
       safeWriteJson(KEYS.recordings, [...added, ...snap.recordings]);
+      for (const rec of added) logLocalCreate(snap.subjects, rec);
     }
     return { added, skippedCount };
   }
@@ -461,29 +519,20 @@ export async function addRecordingsBatchAsync(
       continue;
     }
     existingUrls.add(input.url);
-    toInsert.push({
-      url: input.url,
-      subject: input.subject,
-      week: input.week,
-      week_label: input.weekLabel ?? null,
-      lecture_date: input.lectureDate,
-      professor: input.professor ?? null,
-      recorder: input.recorder || '익명',
-      duration_min: input.durationMin,
-      tags: input.tags,
-      note: input.note ?? null,
-      source: input.source,
-    });
+    toInsert.push(toDbInsertRow(input, opts));
   }
 
   if (toInsert.length === 0) {
     return { added: [], skippedCount };
   }
 
-  const { data, error } = await supabase
-    .from('recordings')
-    .insert(toInsert)
-    .select('*');
+  let { data, error } = await supabase.from('recordings').insert(toInsert).select('*');
+  if (isMissingColumnError(error)) {
+    ({ data, error } = await supabase
+      .from('recordings')
+      .insert(toInsert.map(withoutNewColumns))
+      .select('*'));
+  }
 
   if (error) {
     throw error;
@@ -582,6 +631,8 @@ export async function setRecordingHiddenAsync(
         weekLabel: weekLbl,
         summary: `${getLocalSubjectName(snap.subjects, target.subject)} ${weekLbl} 녹음 ${hidden ? '숨김 처리' : '복원'} (녹음자 ${target.recorder})`,
         source: 'admin',
+        beforeData: snapshotOf(target),
+        afterData: snapshotOf({ ...target, hidden }),
       });
     }
     return true;
@@ -647,6 +698,8 @@ export async function adminUpdateRecordingAsync(
       weekLabel: weekLbl,
       summary: `${getLocalSubjectName(snap.subjects, updated.subject)} ${weekLbl} 정보 수정 (녹음자 ${updated.recorder})`,
       source: 'admin',
+      beforeData: snapshotOf(prev),
+      afterData: snapshotOf(updated),
     });
     return { ok: true, recording: updated };
   }
@@ -682,6 +735,11 @@ interface DbActivityLogRow {
   summary: string;
   source: string;
   created_at: string;
+  before_data?: Record<string, unknown> | null;
+  after_data?: Record<string, unknown> | null;
+  reverted_at?: string | null;
+  recording_hidden?: boolean | null;
+  recording_added_by?: string | null;
 }
 
 export async function adminListActivityLogsAsync(
@@ -689,7 +747,18 @@ export async function adminListActivityLogsAsync(
   limit = 100,
 ): Promise<ActivityLog[]> {
   if (!supabase) {
-    return safeReadJson<ActivityLog[]>(KEYS.logs, []).slice(0, limit);
+    const recs = safeReadJson<Recording[]>(KEYS.recordings, []);
+    const byId = new Map(recs.map((r) => [r.id, r]));
+    return safeReadJson<ActivityLog[]>(KEYS.logs, [])
+      .slice(0, limit)
+      .map((log) => {
+        const rec = log.recordingId ? byId.get(log.recordingId) : undefined;
+        return {
+          ...log,
+          recordingHidden: rec ? Boolean(rec.hidden) : null,
+          recordingAddedBy: rec?.addedBy ?? null,
+        };
+      });
   }
 
   const { data, error } = await supabase.rpc('admin_list_activity_logs', {
@@ -709,7 +778,106 @@ export async function adminListActivityLogsAsync(
     summary: row.summary,
     source: row.source,
     createdAt: row.created_at,
+    beforeData: row.before_data ?? null,
+    afterData: row.after_data ?? null,
+    revertedAt: row.reverted_at ?? null,
+    recordingHidden: row.recording_hidden ?? null,
+    recordingAddedBy:
+      row.recording_added_by === 'admin'
+        ? 'admin'
+        : row.recording_added_by === 'user'
+          ? 'user'
+          : null,
   }));
+}
+
+const REVERTIBLE_ACTIONS: ActivityLogAction[] = ['create', 'admin_edit', 'refresh', 'hide', 'restore'];
+
+export function canRevertLog(log: ActivityLog): boolean {
+  if (log.revertedAt) return false;
+  if (!log.recordingId) return false;
+  if (!REVERTIBLE_ACTIONS.includes(log.action)) return false;
+  if ((log.action === 'admin_edit' || log.action === 'refresh') && !log.beforeData) return false;
+  return true;
+}
+
+/**
+ * 로그 한 줄을 되돌린다.
+ * 등록 → 그 녹음을 숨김(지우지 않음), 수정/갱신 → 바뀌기 전 내용으로, 숨김/복원 → 반대로.
+ */
+export async function adminRevertActivityAsync(pin: string, logId: string): Promise<RevertResult> {
+  if (!supabase) {
+    const snap = loadLocalSnapshot();
+    if (pin.trim() !== snap.settings.adminPin) return 'UNAUTHORIZED';
+    const logs = safeReadJson<ActivityLog[]>(KEYS.logs, []);
+    const log = logs.find((l) => l.id === logId);
+    if (!log) return 'LOG_NOT_FOUND';
+    if (log.revertedAt) return 'ALREADY_REVERTED';
+    if (log.action === 'revert') return 'NOT_REVERTIBLE';
+    const idx = snap.recordings.findIndex((r) => r.id === log.recordingId);
+    if (idx < 0) return 'RECORDING_GONE';
+    const prev = snap.recordings[idx];
+    let next: Recording;
+    let what: string;
+    if (log.action === 'create') {
+      next = { ...prev, hidden: true };
+      what = '등록 되돌림 (숨김)';
+    } else if (log.action === 'admin_edit' || log.action === 'refresh') {
+      if (!log.beforeData) return 'NO_SNAPSHOT';
+      const b = log.beforeData as Partial<Recording>;
+      next = {
+        ...prev,
+        subject: b.subject ?? prev.subject,
+        week: b.week ?? null,
+        weekLabel: b.weekLabel,
+        lectureDate: b.lectureDate ?? prev.lectureDate,
+        professor: b.professor,
+        recorder: b.recorder ?? prev.recorder,
+        durationMin: b.durationMin ?? null,
+        tags: b.tags ?? [],
+        note: b.note,
+      };
+      what = log.action === 'admin_edit' ? '수정 되돌림' : '갱신 되돌림';
+    } else {
+      next = { ...prev, hidden: log.action === 'restore' };
+      what = log.action === 'hide' ? '숨김 되돌림 (다시 보이기)' : '복원 되돌림 (다시 숨김)';
+    }
+    const list = [...snap.recordings];
+    list[idx] = next;
+    if (!safeWriteJson(KEYS.recordings, list)) return 'ERROR';
+    safeWriteJson(
+      KEYS.logs,
+      logs.map((l) => (l.id === logId ? { ...l, revertedAt: new Date().toISOString() } : l)),
+    );
+    const weekLbl = weekLabelOf(next);
+    appendLocalActivityLog({
+      action: 'revert',
+      actor: '관리자',
+      recordingId: next.id,
+      subjectId: next.subject,
+      weekLabel: weekLbl,
+      summary: `${getLocalSubjectName(snap.subjects, next.subject)} ${weekLbl} ${what} (녹음자 ${next.recorder})`,
+      source: 'admin',
+      beforeData: snapshotOf(prev),
+      afterData: snapshotOf(next),
+    });
+    return 'OK';
+  }
+
+  try {
+    const { data, error } = await supabase.rpc('admin_revert_activity', {
+      p_pin: pin,
+      p_log_id: logId,
+    });
+    if (error) {
+      // 함수가 없으면 마이그레이션(migration_261206a.sql)을 아직 안 돌린 것
+      if (error.code === 'PGRST202' || error.code === '42883') return 'NEEDS_MIGRATION';
+      return 'ERROR';
+    }
+    return (typeof data === 'string' ? data : 'ERROR') as RevertResult;
+  } catch {
+    return 'ERROR';
+  }
 }
 
 export async function addSubjectAsync(

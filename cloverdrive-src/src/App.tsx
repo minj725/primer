@@ -14,6 +14,7 @@ import {
   addRecordingsBatchAsync,
   addSubjectAsync,
   adminListActivityLogsAsync,
+  adminRevertActivityAsync,
   adminUpdateRecordingAsync,
   checkSavedAdminPinAsync,
   clearSavedAdminPin,
@@ -98,6 +99,12 @@ export function App() {
   useEffect(() => {
     void reloadFromStore();
   }, [reloadFromStore]);
+
+  // 올리기 창을 열 때마다 최신 목록을 다시 받아 온다.
+  // 페이지를 열어 둔 사이 다른 사람이 올린 녹음을 모른 채 또 올리는 일을 막기 위함.
+  useEffect(() => {
+    if (uploadOpen) void reloadFromStore();
+  }, [uploadOpen, reloadFromStore]);
 
   useEffect(() => {
     const saved = getSavedAdminPin();
@@ -255,7 +262,7 @@ export function App() {
   };
 
   const handleAddSingle = async (input: Omit<Recording, 'id' | 'createdAt'>) => {
-    const res = await addRecordingAsync(input);
+    const res = await addRecordingAsync(input, { asAdmin: Boolean(adminPin) });
     if (res.ok) {
       await reloadFromStore();
       setSelectedSubjectId(res.recording.subject);
@@ -275,7 +282,7 @@ export function App() {
   };
 
   const handleAddBatch = async (inputs: Omit<Recording, 'id' | 'createdAt'>[]) => {
-    const res = await addRecordingsBatchAsync(inputs);
+    const res = await addRecordingsBatchAsync(inputs, { asAdmin: Boolean(adminPin) });
     await reloadFromStore();
     if (res.added.length > 0) {
       setSelectedSubjectId(res.added[0].subject);
@@ -316,6 +323,12 @@ export function App() {
     if (!adminPin) return;
     const ok = await setRecordingHiddenAsync(adminPin, rec.id, !rec.hidden);
     if (ok) await reloadFromStore();
+  };
+
+  const handleRevertLog = async (pin: string, logId: string) => {
+    const result = await adminRevertActivityAsync(pin, logId);
+    if (result === 'OK') await reloadFromStore();
+    return result;
   };
 
   const handleAddSubject = async (pin: string, subject: Omit<Subject, 'id'>) => {
@@ -444,6 +457,7 @@ export function App() {
           onAdminUnlocked={handleAdminUnlocked}
           onAdminLogout={handleAdminLogout}
           onLoadLogs={adminListActivityLogsAsync}
+          onRevertLog={handleRevertLog}
           onAddSubject={handleAddSubject}
           onUpdateSettings={handleUpdateSettings}
           onResetDemo={handleResetDemo}

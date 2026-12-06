@@ -17,8 +17,12 @@ export interface Recording {
   note?: string;
   source: RecordingSource;
   hidden?: boolean;
+  /** 'admin'이면 관리자 모드에서 올린 녹음 */
+  addedBy?: RecordingAddedBy;
   createdAt: string;
 }
+
+export type RecordingAddedBy = 'user' | 'admin';
 
 export interface Like {
   recordingId: string;
@@ -50,7 +54,13 @@ export interface AppSettings {
 
 export type ThemeId = 'astryx-neutral' | 'primer-crimson';
 
-export type ActivityLogAction = 'create' | 'refresh' | 'admin_edit' | 'hide' | 'restore';
+export type ActivityLogAction =
+  | 'create'
+  | 'refresh'
+  | 'admin_edit'
+  | 'hide'
+  | 'restore'
+  | 'revert';
 
 export interface ActivityLog {
   id: string;
@@ -62,7 +72,25 @@ export interface ActivityLog {
   summary: string;
   source: string;
   createdAt: string;
+  /** 바뀌기 전 녹음 내용 (되돌리기용). 예전 로그에는 없음 */
+  beforeData?: Record<string, unknown> | null;
+  afterData?: Record<string, unknown> | null;
+  /** 이 로그를 되돌린 시각. 없으면 아직 안 되돌림 */
+  revertedAt?: string | null;
+  recordingHidden?: boolean | null;
+  recordingAddedBy?: RecordingAddedBy | null;
 }
+
+export type RevertResult =
+  | 'OK'
+  | 'UNAUTHORIZED'
+  | 'LOG_NOT_FOUND'
+  | 'ALREADY_REVERTED'
+  | 'RECORDING_GONE'
+  | 'NO_SNAPSHOT'
+  | 'NOT_REVERTIBLE'
+  | 'NEEDS_MIGRATION'
+  | 'ERROR';
 
 export const TAG_LABELS: Record<RecordingTag, string> = {
   full: '전체 녹음',

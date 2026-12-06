@@ -12,9 +12,11 @@ import type {
   ActivityLog,
   ActivityLogAction,
   AppSettings,
+  RevertResult,
   Subject,
   SubjectCategory,
 } from '../types/recording';
+import { canRevertLog } from '../store/recordingStore';
 
 interface AdminModalProps {
   isOpen: boolean;
@@ -26,6 +28,7 @@ interface AdminModalProps {
   onAdminUnlocked: (pin: string) => void;
   onAdminLogout: () => void;
   onLoadLogs: (pin: string) => Promise<ActivityLog[]>;
+  onRevertLog: (pin: string, logId: string) => Promise<RevertResult>;
   onAddSubject: (pin: string, subject: Omit<Subject, 'id'>) => Promise<boolean>;
   onUpdateSettings: (
     pin: string,
@@ -45,7 +48,38 @@ const ACTION_META: Record<
   admin_edit: { label: '수정', variant: 'info' },
   hide: { label: '숨김', variant: 'warning' },
   restore: { label: '복원', variant: 'neutral' },
+  revert: { label: '되돌림', variant: 'neutral' },
 };
+
+const REVERT_BUTTON_LABEL: Partial<Record<ActivityLogAction, string>> = {
+  create: '등록 되돌리기',
+  admin_edit: '수정 되돌리기',
+  refresh: '갱신 되돌리기',
+  hide: '숨김 되돌리기',
+  restore: '복원 되돌리기',
+};
+
+const REVERT_CONFIRM_TEXT: Partial<Record<ActivityLogAction, string>> = {
+  create: '이 녹음을 목록에서 숨겨요. 지우지는 않아서 나중에 다시 보이게 할 수 있어요.',
+  admin_edit: '이 수정 바로 전 내용으로 녹음 정보를 되돌려요.',
+  refresh: '이 갱신 바로 전 내용으로 녹음 정보를 되돌려요.',
+  hide: '숨긴 녹음을 다시 보이게 해요.',
+  restore: '복원한 녹음을 다시 숨겨요.',
+};
+
+const REVERT_ERROR_TEXT: Record<RevertResult, string> = {
+  OK: '되돌렸어요.',
+  UNAUTHORIZED: '관리자 비밀번호를 다시 확인해 주세요.',
+  LOG_NOT_FOUND: '이 기록을 찾지 못했어요. 새로고침해 주세요.',
+  ALREADY_REVERTED: '이미 되돌린 기록이에요.',
+  RECORDING_GONE: '이 기록의 녹음이 더 이상 없어요.',
+  NO_SNAPSHOT: '이 기록은 바뀌기 전 내용이 저장되기 전(261206a 이전)에 생겨서 자동으로 되돌릴 수 없어요. 카드 메뉴에서 직접 고쳐 주세요.',
+  NOT_REVERTIBLE: '이 기록은 되돌릴 수 없어요.',
+  NEEDS_MIGRATION: '서버에 되돌리기 기능이 아직 없어요. Supabase에서 migration_261206a.sql을 먼저 실행해 주세요.',
+  ERROR: '되돌리지 못했어요. 잠시 후 다시 시도해 주세요.',
+};
+
+type LogFilter = 'all' | 'admin' | 'create';
 
 const SOURCE_LABELS: Record<string, string> = {
   bookmarklet: '북마클릿',
@@ -81,6 +115,7 @@ export function AdminModal({
   onAdminUnlocked,
   onAdminLogout,
   onLoadLogs,
+  onRevertLog,
   onAddSubject,
   onUpdateSettings,
   onResetDemo,
@@ -94,6 +129,12 @@ export function AdminModal({
   // Activity logs
   const [logs, setLogs] = useState<ActivityLog[]>([]);
   const [logsLoading, setLogsLoading] = useState(false);
+  const [logFilter, setLogFilter] = useState<LogFilter>('all');
+  const [confirmRevertId, setConfirmRevertId] = useState<string | null>(null);
+  const [revertingId, setRevertingId] = useState<string | null>(null);
+  const [revertMsg, setRevertMsg] = useState<{ status: 'success' | 'error'; text: string } | null>(
+    null,
+  );
 
   // New subject form
   const [subjName, setSubjName] = useState('');
@@ -126,6 +167,24 @@ export function AdminModal({
     },
     [onLoadLogs],
   );
+
+  const handleRevert = async (logId: string) => {
+    if (!adminPin || revertingId) return;
+    setRevertingId(logId);
+    try {
+      const result = await onRevertLog(adminPin, logId);
+      setRevertMsg({
+        status: result === 'OK' ? 'success' : 'error',
+        text: REVERT_ERROR_TEXT[result] ?? REVERT_ERROR_TEXT.ERROR,
+      });
+      setConfirmRevertId(null);
+      await refreshLogs(adminPin);
+    } catch {
+      setRevertMsg({ status: 'error', text: REVERT_ERROR_TEXT.ERROR });
+    } finally {
+      setRevertingId(null);
+    }
+  };
 
   useEffect(() => {
     if (isOpen && adminPin && tab === 'logs') {
@@ -361,6 +420,26 @@ export function AdminModal({
                     />
                   </HStack>
 
+                  <SegmentedControl
+                    label="로그 보기"
+                    size="sm"
+                    value={logFilter}
+                    onChange={(val) => {
+                      if (val === 'all' || val === 'admin' || val === 'create') {
+                        setLogFilter(val);
+                        setConfirmRevertId(null);
+                      }
+                    }}
+                  >
+                    <SegmentedControlItem value="all" label="전체" />
+                    <SegmentedControlItem value="admin" label="관리자가 한 일" />
+                    <SegmentedControlItem value="create" label="등록만" />
+                  </SegmentedControl>
+
+                  {revertMsg && (
+                    <Banner status={revertMsg.status} title={revertMsg.text} collapsible={false} />
+                  )}
+
                   {logsLoading && logs.length === 0 ? (
                     <Text type="supporting" size="sm">
                       활동 로그를 불러오는 중이에요...
@@ -371,8 +450,18 @@ export function AdminModal({
                     </Text>
                   ) : (
                     <div className="rec-log-list">
-                      {logs.map((entry) => {
+                      {logs
+                        .filter((entry) =>
+                          logFilter === 'admin'
+                            ? entry.actor === '관리자' || entry.source === 'admin'
+                            : logFilter === 'create'
+                              ? entry.action === 'create'
+                              : true,
+                        )
+                        .map((entry) => {
                         const meta = ACTION_META[entry.action] ?? ACTION_META.create;
+                        const revertible = canRevertLog(entry);
+                        const isConfirming = confirmRevertId === entry.id;
                         return (
                           <div key={entry.id} className="rec-log-row">
                             <div className="rec-card-top">
@@ -393,6 +482,57 @@ export function AdminModal({
                             <Text type="supporting" size="sm">
                               {entry.summary}
                             </Text>
+                            {(entry.revertedAt ||
+                              (entry.action === 'create' && entry.recordingHidden)) && (
+                              <div className="rec-badge-row">
+                                {entry.revertedAt && (
+                                  <Badge
+                                    variant="neutral"
+                                    label={`${formatKstLogTime(entry.revertedAt)} 되돌림`}
+                                  />
+                                )}
+                                {!entry.revertedAt &&
+                                  entry.action === 'create' &&
+                                  entry.recordingHidden && (
+                                    <Badge variant="warning" label="지금 숨김 상태" />
+                                  )}
+                              </div>
+                            )}
+                            {revertible && !isConfirming && (
+                              <HStack gap={2} justify="end">
+                                <Button
+                                  variant="secondary"
+                                  size="sm"
+                                  label={REVERT_BUTTON_LABEL[entry.action] ?? '되돌리기'}
+                                  onClick={() => {
+                                    setRevertMsg(null);
+                                    setConfirmRevertId(entry.id);
+                                  }}
+                                />
+                              </HStack>
+                            )}
+                            {revertible && isConfirming && (
+                              <VStack gap={2}>
+                                <Text type="supporting" size="sm">
+                                  {REVERT_CONFIRM_TEXT[entry.action]}
+                                </Text>
+                                <HStack gap={2} justify="end">
+                                  <Button
+                                    variant="secondary"
+                                    size="sm"
+                                    label="취소"
+                                    onClick={() => setConfirmRevertId(null)}
+                                  />
+                                  <Button
+                                    variant="primary"
+                                    size="sm"
+                                    isLoading={revertingId === entry.id}
+                                    label="되돌리기"
+                                    onClick={() => void handleRevert(entry.id)}
+                                  />
+                                </HStack>
+                              </VStack>
+                            )}
                           </div>
                         );
                       })}

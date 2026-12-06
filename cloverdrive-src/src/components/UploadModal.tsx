@@ -22,6 +22,35 @@ import {
   type ParsedKakaoCandidate,
 } from '../utils/kakaoParser';
 import { extractPrimaryWeekNumber } from '../utils/ranking';
+import {
+  findSameLectureRecordings,
+  formatKstShort,
+  type SameLectureMatch,
+} from '../utils/duplicates';
+
+function describeExisting(rec: Recording): string {
+  const who = rec.addedBy === 'admin' ? `${rec.recorder} (관리자가 등록)` : rec.recorder;
+  const dur = rec.durationMin ? ` ${rec.durationMin}분` : '';
+  return `${who}${dur}, ${formatKstShort(rec.createdAt)} 등록`;
+}
+
+function SameLectureList({ matches }: { matches: SameLectureMatch[] }) {
+  return (
+    <VStack gap={1}>
+      {matches.slice(0, 5).map(({ recording, sameRecorder }) => (
+        <Text key={recording.id} type="supporting" size="sm">
+          {sameRecorder ? '같은 녹음자 ' : ''}
+          {describeExisting(recording)}
+        </Text>
+      ))}
+      {matches.length > 5 && (
+        <Text type="supporting" size="sm">
+          외 {matches.length - 5}개
+        </Text>
+      )}
+    </VStack>
+  );
+}
 
 interface UploadModalProps {
   isOpen: boolean;
@@ -149,6 +178,7 @@ export function UploadModal({
   const [manualEditedForUrl, setManualEditedForUrl] = useState<string | null>(null);
   const [directError, setDirectError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [sameLectureAck, setSameLectureAck] = useState(false);
   const mergedForIdRef = useRef<string | null>(null);
 
   // Kakao CSV/TXT import state
@@ -198,6 +228,28 @@ export function UploadModal({
   const isBookmarkletUpdate = Boolean(bookmarkletLoaded && existingMatch);
   const isUpdateMode = Boolean(existingMatch && (bookmarkletLoaded || adminPin));
   const isPersonalWorkspaceUrl = Boolean(detectedUrl && detectedUrl.includes('/w/'));
+
+  // 링크 주소가 달라도 같은 수업에 이미 올라온 녹음 (중복 추가 방지)
+  const sameLectureMatches = useMemo(
+    () =>
+      detectedUrl && !isUpdateMode
+        ? findSameLectureRecordings(existingRecordings, {
+            url: detectedUrl,
+            subject: subjectId,
+            lectureDate,
+            recorder,
+          })
+        : [],
+    [detectedUrl, isUpdateMode, existingRecordings, subjectId, lectureDate, recorder],
+  );
+  const hasSameRecorderMatch = sameLectureMatches.some((m) => m.sameRecorder);
+  // 관리자는 같은 수업 녹음이 하나라도 있으면, 일반 사용자는 같은 녹음자 녹음이 있으면 확인을 받는다
+  const needsSameLectureAck =
+    sameLectureMatches.length > 0 && (Boolean(adminPin) || hasSameRecorderMatch);
+
+  useEffect(() => {
+    setSameLectureAck(false);
+  }, [detectedUrl, subjectId, lectureDate]);
 
   useEffect(() => {
     if (!isUpdateMode || !existingMatch) return;
@@ -261,6 +313,7 @@ export function UploadModal({
     setBookmarkletLoaded(false);
     setManualEditedForUrl(null);
     setDirectError('');
+    setSameLectureAck(false);
     mergedForIdRef.current = null;
   };
 
@@ -334,6 +387,10 @@ export function UploadModal({
     }
     if (!subjectId) {
       setDirectError('과목을 선택해 주세요.');
+      return;
+    }
+    if (needsSameLectureAck && !sameLectureAck) {
+      setDirectError('같은 수업에 이미 올라온 녹음이 있어요. 아래 목록을 확인하고 체크해 주세요.');
       return;
     }
     setView('confirm');
@@ -442,7 +499,18 @@ export function UploadModal({
     try {
       const parsed = parseKakaoFile(text, subjects, semesterStartDate, existingUrls, name);
       setCandidates(parsed);
-      setSelectedIds(new Set(parsed.filter((c) => !c.isDuplicate).map((c) => c.tempId)));
+      // 링크가 같거나, 같은 수업에 같은 녹음자 녹음이 이미 있으면 처음부터 빼 둔다
+      setSelectedIds(
+        new Set(
+          parsed
+            .filter(
+              (c) =>
+                !c.isDuplicate &&
+                !findSameLectureRecordings(existingRecordings, c).some((m) => m.sameRecorder),
+            )
+            .map((c) => c.tempId),
+        ),
+      );
       if (parsed.length === 0) {
         setKakaoError('파일에서 클로바노트 공유 링크를 찾지 못했어요.');
       }
@@ -605,7 +673,7 @@ export function UploadModal({
                   description={
                     isBookmarkletUpdate
                       ? '기존 녹음자 이름, 태그, 메모는 유지되며 새로 감지한 길이와 날짜로 업데이트됩니다.'
-                      : '새로 분리 등록되지 않고 기존 녹음 정보에 바로 반영됩니다.'
+                      : `${existingMatch ? describeExisting(existingMatch) + '한 녹음이에요. ' : ''}새로 등록되지 않고 이 녹음 정보를 덮어써요. 잘못 바꿨다면 관리자 모드 활동 로그에서 되돌릴 수 있어요.`
                   }
                   collapsible={false}
                 />
@@ -616,6 +684,32 @@ export function UploadModal({
                   title="이미 등록된 클로바노트 링크예요"
                   collapsible={false}
                 />
+              )}
+              {sameLectureMatches.length > 0 && (
+                <div className="rec-candidate-card">
+                  <Banner
+                    status={needsSameLectureAck ? 'warning' : 'info'}
+                    title={
+                      hasSameRecorderMatch
+                        ? '같은 녹음자가 이 수업에 올린 녹음이 이미 있어요'
+                        : `이 수업(같은 과목, 같은 날짜)에 이미 녹음 ${sameLectureMatches.length}개가 있어요`
+                    }
+                    description="클로바노트는 같은 녹음이라도 링크 주소가 다를 수 있어요. 이미 있는 녹음과 같은 녹음인지 확인해 주세요."
+                    collapsible={false}
+                  />
+                  <SameLectureList matches={sameLectureMatches} />
+                  {needsSameLectureAck && (
+                    <CheckboxInput
+                      label="다른 녹음이 맞아요. 새로 올릴게요"
+                      size="sm"
+                      value={sameLectureAck}
+                      onChange={(checked) => {
+                        setSameLectureAck(checked);
+                        if (checked) setDirectError('');
+                      }}
+                    />
+                  )}
+                </div>
               )}
               {isPersonalWorkspaceUrl && (
                 <Banner
@@ -1056,7 +1150,12 @@ export function UploadModal({
                       overflowY: 'auto',
                     }}
                   >
-                    {candidates.map((cand) => (
+                    {candidates.map((cand) => {
+                      const candMatches = cand.isDuplicate
+                        ? []
+                        : findSameLectureRecordings(existingRecordings, cand);
+                      const candSameRecorder = candMatches.some((m) => m.sameRecorder);
+                      return (
                       <div
                         key={cand.tempId}
                         className={`rec-candidate-card ${cand.isDuplicate ? 'rec-candidate-dup' : ''}`}
@@ -1070,7 +1169,14 @@ export function UploadModal({
                             onChange={(checked) => toggleCandidateSelect(cand.tempId, checked)}
                           />
                           {cand.isDuplicate && <Badge variant="warning" label="중복 링크" />}
+                          {!cand.isDuplicate && candMatches.length > 0 && (
+                            <Badge
+                              variant="warning"
+                              label={candSameRecorder ? '같은 녹음자 녹음 있음' : '같은 수업 녹음 있음'}
+                            />
+                          )}
                         </div>
+                        {candMatches.length > 0 && <SameLectureList matches={candMatches} />}
 
                         <Text type="supporting" size="sm" wordBreak="break-all">
                           {cand.url}
@@ -1179,7 +1285,8 @@ export function UploadModal({
                           ))}
                         </div>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
 
                   <HStack gap={2} justify="end">
