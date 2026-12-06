@@ -34,7 +34,7 @@ export function Header({ isAdmin, onOpenUpload, onOpenAdmin }: HeaderProps) {
           <Button
             variant="secondary"
             size="sm"
-            label={isAdmin ? '관리자 모드' : '관리자'}
+            label={isAdmin ? '관리자 ON' : '관리자'}
             onClick={onOpenAdmin}
           />
         </div>
