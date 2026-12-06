@@ -12,7 +12,7 @@
 window.PRIMER_NAV = {
   version: 1,
   services: [
-    { id: 'meonjakgi', name: '먼작기', desc: '작년 기출 변형 N제와 4초 O/X 릴스', url: 'https://minj725.github.io/primer/' },
+    { id: 'meonjakgi', name: '먼작기', desc: '작년 기출 변형 N제와 4초 O/X 릴스', url: 'https://minj725.github.io/primer/meonjakgi/' },
     { id: 'cloverdrive', name: 'CloverDrive', desc: '과목과 주차별로 모은 강의 녹음', url: 'https://minj725.github.io/primer/cloverdrive/' },
     // soon: true 면 흐리게 "준비 중"으로 보이고 눌리지 않습니다. Notes Live 배포(#18) 날 soon: true 를 지웁니다.
     { id: 'notes-live', name: 'Notes Live', desc: '수업 들으며 쓰는 필기', url: 'https://minj725.github.io/primer/notes-live/', soon: true }
