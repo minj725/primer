@@ -51,13 +51,13 @@ function VisibilitySelect({
         공개 범위 (관리자)
       </label>
       <select id={id} className="rec-native-select" value={value} onChange={(e) => onChange(e.target.value)}>
-        <option value="auto">자동 (서민재 녹음은 모두에게, 나머지는 그룹에만)</option>
-        <option value="global">모두에게 공개</option>
+        <option value="global">모두에게 공개 (링크 없이 온 사람과 모든 그룹)</option>
         {Object.entries(GROUPS).map(([gid, name]) => (
           <option key={gid} value={gid}>
             {name} 그룹에만
           </option>
         ))}
+        <option value="auto">자동 (서민재 녹음은 모두에게, 나머지는 그룹에만)</option>
       </select>
     </div>
   );
@@ -233,8 +233,8 @@ export function UploadModal({
   const [directError, setDirectError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [sameLectureAck, setSameLectureAck] = useState(false);
-  const [visibility, setVisibility] = useState<VisibilityChoice>('auto');
-  const [kakaoVisibility, setKakaoVisibility] = useState<VisibilityChoice>('auto');
+  const [visibility, setVisibility] = useState<VisibilityChoice>('global');
+  const [kakaoVisibility, setKakaoVisibility] = useState<VisibilityChoice>('global');
   const mergedForIdRef = useRef<string | null>(null);
 
   // Kakao CSV/TXT import state
