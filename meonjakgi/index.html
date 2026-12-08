@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-title" content="먼작기">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="먼작기 생화학 N제 — 기출 변형 문제 풀이와 Reels 카드 모드">
-<script>try{var q=location.search.match(/[?&]theme=(dark|light)/),s=q?q[1]:localStorage.getItem("mjk-biochem-theme-v1");if(!s&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches)s="dark";if(s==="dark")document.documentElement.dataset.theme="dark"}catch(e){}</script>
+<script>try{var K="primer_theme_v1",O="mjk-biochem-theme-v1",o=localStorage.getItem(O);if(o!==null){if(localStorage.getItem(K)===null&&(o==="dark"||o==="light"))localStorage.setItem(K,o);localStorage.removeItem(O)}}catch(e){}try{var q=location.search.match(/[?&]theme=(dark|light)/),s=q?q[1]:localStorage.getItem("primer_theme_v1");if(s!=="dark"&&s!=="light")s=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";if(s==="dark")document.documentElement.dataset.theme="dark"}catch(e){}</script>
 <style>body{margin:0}[hidden]{display:none!important}:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}</style>
 <link rel="canonical" href="https://minj725.github.io/primer/meonjakgi/">
 <script>window.goatcounter={referrer:function(d){return goatcounter.get_query("ref")||d}};try{if(/[?&]promo(=|&|$)/.test(location.search))window.goatcounter.no_onload=true}catch(e){}</script>
@@ -11445,8 +11445,8 @@ const GLOSSARY = [
 <script>
 (function(){
 const LS="mjk-biochem-v1";
-const BUILD="261208a";
-const THK="mjk-biochem-theme-v1";
+const BUILD="261208b";
+const THK="primer_theme_v1"; /* 화면 테마는 Primer 공용 값(2026-12-08). 예전 mjk-biochem-theme-v1은 머리 스크립트가 한 번 옮기고 지운다 */
 /* ?promo (정답 패턴 oooxoooo) 는 홍보 영상용. 기록·인트로·안내 없이 자동으로 풀고 효과만 키운다(#59) */
 const PROMO=(()=>{try{const m=location.search.match(/[?&]promo(?:=([ox-]*))?(?:&|$)/);return m?(m[1]||"oooxoooo"):null}catch(e){return null}})();
 /* 단원 모드(#93): ?mode=orche 로 한 번 켜면 이 브라우저에 기억한다. 끄기 단추로만 꺼진다 */
@@ -11474,6 +11474,7 @@ try{const mq=matchMedia("(prefers-color-scheme: dark)");
     if(saved||/[?&]theme=/.test(location.search))return;
     document.documentElement.dataset.theme=mq.matches?"dark":"light";try{runColors()}catch(e){}syncThemeUI()};
   if(mq.addEventListener)mq.addEventListener("change",follow);else if(mq.addListener)mq.addListener(follow);
+  document.addEventListener("primer-theme-change",()=>{try{runColors()}catch(e){}syncThemeUI()});
 }catch(e){}
 let store={};
 try{store=JSON.parse(localStorage.getItem(LS)||"{}")||{}}catch(e){store={}}
@@ -11487,7 +11488,7 @@ function gcFlush(){try{const g=window.goatcounter;while(gcQ.length&&g&&typeof g.
 function gcChan(){try{const m=location.search.match(/[?&]ref=(sv|spb|dt)(?:&|$|#)/);return m?m[1]:""}catch(e){return ""}}
 /* Primer 전환 버튼(#117): 홈 화면(시작, N제, Reels) 머리에만 둔다. 풀이 중에는 없다.
    여는 것(nav-open)과 다른 서비스로 가는 것(nav-go)은 브라우저당 한 번만 센다 */
-const NAV_SW=`<primer-switcher current="meonjakgi"></primer-switcher>`;
+const NAV_SW=`<primer-switcher current="meonjakgi" theme-toggle></primer-switcher>`;
 /* 중간/기말 전환(261208a): 전환 버튼 왼쪽 드롭다운. 들어올 때 기본은 기말.
    ?term=mid|final이 있으면 그것을, 예전 링크(?go=br, ?promo, ?mode=orche)는 중간 화면이 목적지라 중간으로.
    고른 값은 이 탭에서만 기억한다(sessionStorage): 새로 들어오면 다시 기말 */
@@ -11624,7 +11625,7 @@ function njeHome(){
     new:QUESTIONS.filter(q=>sel.has(q.w)&&!(q.id in store.last)).length};
   $app.innerHTML=`
   <header class="brand"><div><div class="eyebrow">먼저 보는 작년 기출 · 생화학 중간</div><div class="logo">${LOGO_SYM}먼작기 <span>N제</span></div></div>${hdrR()}</header>
-  <div class="modebar">${modeSwitch("nje")}<button class="helpbtn" id="helpbtn">N제 사용법</button>${themeBtn()}</div>
+  <div class="modebar">${modeSwitch("nje")}<button class="helpbtn" id="helpbtn">N제 사용법</button></div>
   ${errBlock()}
   <section class="panel" aria-label="주차 고르기">
     <div class="row" style="justify-content:space-between"><div class="eyebrow">주차</div>
@@ -11969,7 +11970,7 @@ function brHome(){
   const seg=(attr,val,label,on)=>`<button class="seg" data-${attr}="${val}" aria-pressed="${on}">${label}</button>`;
   $app.innerHTML=`
   <header class="brand"><div><div class="eyebrow">먼저 보는 작년 기출 · 생화학 중간</div><div class="logo">${LOGO_SYM}먼작기 <span>N제</span></div></div>${hdrR()}</header>
-  <div class="modebar">${modeSwitch("br")}<button class="helpbtn" id="helpbtn">Reels 사용법</button>${themeBtn()}</div>
+  <div class="modebar">${modeSwitch("br")}<button class="helpbtn" id="helpbtn">Reels 사용법</button></div>
   ${errBlock()}
   <section class="panel brpanel" aria-label="Reels 모드">
     <div class="row" style="justify-content:space-between;align-items:baseline"><div class="brtitle">Reels <span>모드</span></div><span class="note">박자 맞춰 O/X 휙휙</span></div>
