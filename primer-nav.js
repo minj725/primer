@@ -19,6 +19,47 @@ window.PRIMER_NAV = {
   ]
 };
 
+// 3) 화면 테마: window.PrimerTheme 으로 라이트, 다크, 시스템(기기 설정 따르기)을 고르고 읽습니다.
+//    고른 값은 primer_theme_v1 에 'light' 또는 'dark'로 저장합니다. 시스템을 고르면 값을 지웁니다(없음 = 시스템).
+//    화면에는 html[data-theme="light"|"dark"] 로 실제 색을 걸고 primer-theme-change(detail.theme, detail.pref) 이벤트를 냅니다.
+(function () {
+  'use strict';
+  if (window.PrimerTheme) return;
+  var KEY = 'primer_theme_v1';
+  var mq = null;
+  try { mq = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null; } catch (e) {}
+  function get() {
+    var v = null;
+    try { v = localStorage.getItem(KEY); } catch (e) {}
+    return v === 'light' || v === 'dark' ? v : 'system';
+  }
+  function resolve(p) {
+    p = p || get();
+    if (p === 'light' || p === 'dark') return p;
+    return mq && mq.matches ? 'dark' : 'light';
+  }
+  function apply() {
+    var p = get(), t = resolve(p);
+    document.documentElement.setAttribute('data-theme', t);
+    try { document.dispatchEvent(new CustomEvent('primer-theme-change', { detail: { theme: t, pref: p } })); } catch (e) {}
+    return t;
+  }
+  function set(p) {
+    // 시스템은 값을 지워서 남긴다. 각 서비스 머리의 짧은 스크립트가 "값 없음 = 기기 설정"으로 읽기 때문이다.
+    try { if (p === 'light' || p === 'dark') localStorage.setItem(KEY, p); else localStorage.removeItem(KEY); } catch (e) {}
+    return apply();
+  }
+  var watching = false;
+  // 시스템을 고른 동안 기기 설정이 바뀌면 화면도 따라 바꾼다. 테마를 고르는 화면에서만 켠다.
+  function watch() {
+    if (watching || !mq) return;
+    watching = true;
+    var on = function () { if (get() === 'system') apply(); };
+    try { if (mq.addEventListener) mq.addEventListener('change', on); else if (mq.addListener) mq.addListener(on); } catch (e) {}
+  }
+  window.PrimerTheme = { key: KEY, get: get, set: set, resolve: resolve, apply: apply, watch: watch };
+})();
+
 (function () {
   'use strict';
   try {
@@ -80,11 +121,17 @@ window.PRIMER_NAV = {
     '.go{width:16px;height:16px;color:var(--_m)}',
     '.row[aria-current="page"]{cursor:default}',
     '.sep{height:1px;background:var(--_l);margin:4px 8px}',
-    '.trow{width:100%;border:0;background:transparent;font:inherit;text-align:left;cursor:pointer;min-height:44px}',
-    '.sw{grid-column:2;grid-row:1;position:relative;width:38px;height:22px;border-radius:999px;background:var(--_l);transition:background-color .15s}',
-    '.sw::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--_s);box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s}',
-    '.trow[aria-checked="true"] .sw{background:var(--_a)}',
-    '.trow[aria-checked="true"] .sw::after{transform:translateX(16px)}',
+    '.trow{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:48px;padding:6px 6px 6px 10px}',
+    '.trow:hover{background:transparent}',
+    '.tlab{flex:0 0 auto;white-space:nowrap;font-weight:700;font-size:14px;color:var(--_m)}',
+    '.seg{display:flex;gap:2px;padding:2px;border:1px solid var(--_l);border-radius:999px;background:var(--_bg2,transparent)}',
+    '.seg button{display:inline-flex;align-items:center;gap:4px;min-height:32px;padding:0 8px;border:0;border-radius:999px;',
+    'background:transparent;color:var(--_i);font:inherit;font-size:13px;font-weight:500;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent}',
+    '.seg button svg{width:14px;height:14px;flex:0 0 auto}',
+    '.seg button:hover{background:var(--_as)}',
+    '.seg button[aria-checked="true"]{background:var(--_a);color:var(--primer-on-accent,#fff);font-weight:700}',
+    '.seg button:focus-visible{outline:2px solid var(--_a);outline-offset:1px}',
+    '@media (max-width:340px){.seg button{padding:0 7px;gap:3px}.tlab{font-size:13px}}',
     '.row.soon{cursor:default;opacity:.55}.row.soon:hover{background:transparent}.row.soon .here{color:var(--_m);background:transparent;border:1px solid var(--_l)}',
     '.row[aria-current="page"]:hover{background:transparent}',
     '@media (prefers-reduced-motion:no-preference){.panel:not([hidden]){animation:pin .14s ease-out}',
@@ -102,31 +149,10 @@ window.PRIMER_NAV = {
   var CHEV = '<svg class="chev" viewBox="0 0 12 12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5 6 7.5 9 4.5"/></svg>';
   var ARROW = '<svg class="go" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h6.5V10M12.5 3.5 4 12"/></svg>';
 
-  var THEME_KEY = 'primer_theme_v1';
-  function isDark() { return document.documentElement.getAttribute('data-theme') === 'dark'; }
-  function applyTheme(t) {
-    if (t === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
-    else document.documentElement.setAttribute('data-theme', 'light');
-    try { document.dispatchEvent(new CustomEvent('primer-theme-change', { detail: { theme: t } })); } catch (e) {}
-  }
-  function setTheme(t) {
-    try { localStorage.setItem(THEME_KEY, t); } catch (e) {}
-    applyTheme(t);
-  }
-  var following = false;
-  function followSystem() {
-    if (following) return;
-    following = true;
-    try {
-      var mq = matchMedia('(prefers-color-scheme: dark)');
-      var on = function () {
-        var saved = null;
-        try { saved = localStorage.getItem(THEME_KEY); } catch (e) {}
-        if (!saved) applyTheme(mq.matches ? 'dark' : 'light');
-      };
-      if (mq.addEventListener) mq.addEventListener('change', on); else if (mq.addListener) mq.addListener(on);
-    } catch (e) {}
-  }
+  var SUN = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="2.8"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M3.4 12.6l.9-.9M11.7 4.3l.9-.9"/></svg>';
+  var MOON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M13.2 10.1A5.6 5.6 0 0 1 5.9 2.8a5.6 5.6 0 1 0 7.3 7.3z"/></svg>';
+  var SCREEN = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.8" y="2.6" width="12.4" height="8.6" rx="1.6"/><path d="M5.8 13.8h4.4M8 11.2v2.6"/></svg>';
+  var THEMES = [['light', '라이트', SUN], ['dark', '다크', MOON], ['system', '시스템', SCREEN]];
 
   class PrimerSwitcher extends HTMLElement {}
 
@@ -225,30 +251,58 @@ window.PRIMER_NAV = {
       }
       panel.appendChild(a);
     });
-    // theme-toggle 속성이 있는 서비스(CloverDrive, Notes Live)는 창 맨 아래에 다크 화면 스위치를 둔다.
-    // 고른 값은 primer_theme_v1 에 저장하고, 고른 적이 없으면 기기 설정을 따른다. 먼작기는 자기 버튼을 쓴다.
-    if (this.hasAttribute('theme-toggle')) {
+    // theme-toggle 속성이 있으면 창 맨 아래에 "테마 | 라이트 | 다크 | 시스템" 고르기를 둔다(2026-12-08 민재 결정, A안).
+    // 고른 값은 PrimerTheme(primer_theme_v1)에 저장한다. 처음에는 시스템(기기 설정 따르기)이다.
+    if (this.hasAttribute('theme-toggle') && window.PrimerTheme) {
+      var PT = window.PrimerTheme;
       var sep = document.createElement('div');
       sep.className = 'sep';
       panel.appendChild(sep);
-      var tr = document.createElement('button');
-      tr.type = 'button';
+      var tr = document.createElement('div');
       tr.className = 'row trow';
-      tr.setAttribute('role', 'switch');
       var tl = document.createElement('span');
-      tl.className = 'name';
-      tl.textContent = '다크 화면';
+      tl.className = 'tlab';
+      tl.id = 'primer-theme-label';
+      tl.textContent = '테마';
       tr.appendChild(tl);
-      var sw = document.createElement('span');
-      sw.className = 'sw';
-      sw.setAttribute('aria-hidden', 'true');
-      tr.appendChild(sw);
-      var sync = function () { tr.setAttribute('aria-checked', String(isDark())); };
+      var seg = document.createElement('div');
+      seg.className = 'seg';
+      seg.setAttribute('role', 'radiogroup');
+      seg.setAttribute('aria-labelledby', 'primer-theme-label');
+      var opts = THEMES.map(function (th) {
+        var o = document.createElement('button');
+        o.type = 'button';
+        o.setAttribute('role', 'radio');
+        o.setAttribute('data-pref', th[0]);
+        o.innerHTML = th[2];
+        o.appendChild(document.createTextNode(th[1]));
+        o.addEventListener('click', function () { PT.set(th[0]); sync(); self._emit('primer-theme-pick', { pref: th[0] }); });
+        seg.appendChild(o);
+        return o;
+      });
+      var sync = function () {
+        var p = PT.get();
+        opts.forEach(function (o) {
+          var on = o.getAttribute('data-pref') === p;
+          o.setAttribute('aria-checked', String(on));
+          o.tabIndex = on ? 0 : -1;
+        });
+      };
+      seg.addEventListener('keydown', function (e) {
+        var k = e.key;
+        if (k !== 'ArrowLeft' && k !== 'ArrowRight' && k !== 'Home' && k !== 'End') return;
+        var i = opts.indexOf(root.activeElement);
+        if (i < 0) return;
+        e.preventDefault();
+        var n = k === 'Home' ? 0 : k === 'End' ? opts.length - 1 : (i + (k === 'ArrowRight' ? 1 : opts.length - 1)) % opts.length;
+        opts[n].click();
+        try { opts[n].focus(); } catch (_) {}
+      });
       sync();
-      tr.addEventListener('click', function () { setTheme(isDark() ? 'light' : 'dark'); sync(); });
       document.addEventListener('primer-theme-change', sync);
+      tr.appendChild(seg);
       panel.appendChild(tr);
-      followSystem();
+      PT.watch();
     }
     root.appendChild(panel);
 
@@ -260,7 +314,7 @@ window.PRIMER_NAV = {
     });
     panel.addEventListener('keydown', function (e) {
       if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-      var rows = Array.prototype.slice.call(panel.querySelectorAll('a.row,button.row'));
+      var rows = Array.prototype.slice.call(panel.querySelectorAll('a.row,.seg button[aria-checked="true"]'));
       var i = rows.indexOf(root.activeElement);
       if (i < 0) return;
       e.preventDefault();

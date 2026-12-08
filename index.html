@@ -81,13 +81,19 @@
     display: flex; align-items: center; justify-content: space-between; gap: 12px;
     color: var(--primer-muted); font-size: 13px;
   }
-  .theme {
-    min-height: 36px; padding: 0 12px; border: 1px solid var(--primer-line); border-radius: 999px;
-    background: var(--primer-surface); color: var(--primer-ink); font: inherit; font-size: 13px; cursor: pointer;
+  .theme { display: flex; align-items: center; gap: 8px; }
+  .theme > span { font-weight: 700; }
+  .seg { display: flex; gap: 2px; padding: 2px; border: 1px solid var(--primer-line); border-radius: 999px; background: var(--primer-surface); }
+  .seg button {
+    display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 10px; border: 0; border-radius: 999px;
+    background: transparent; color: var(--primer-ink); font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap;
   }
-  .theme:hover { border-color: var(--primer-accent); }
-  .theme:focus-visible { outline: 2px solid var(--primer-accent); outline-offset: 2px; }
+  .seg button svg { width: 14px; height: 14px; }
+  .seg button:hover { background: var(--primer-accent-soft); }
+  .seg button[aria-checked="true"] { background: var(--primer-accent); color: #fff; font-weight: 700; }
+  .seg button:focus-visible { outline: 2px solid var(--primer-accent); outline-offset: 1px; }
   @media (max-width: 380px) {
+    footer { flex-direction: column-reverse; align-items: flex-start; }
     main { padding-top: 36px; }
     .brand h1 { font-size: 26px; }
     .card { padding: 14px; gap: 12px; }
@@ -110,7 +116,7 @@
 </main>
 <footer>
   <span>a Primer project</span>
-  <button class="theme" id="theme" type="button" aria-pressed="false">다크 화면</button>
+  <div class="theme"><span id="theme-label">테마</span><div class="seg" id="theme" role="radiogroup" aria-labelledby="theme-label"></div></div>
 </footer>
 <script src="/primer/primer-nav.js"></script>
 <script>
@@ -141,14 +147,34 @@
       list.appendChild(li);
     });
 
-    var root = document.documentElement, btn = document.getElementById('theme');
-    function sync() { var d = root.getAttribute('data-theme') === 'dark'; btn.setAttribute('aria-pressed', d ? 'true' : 'false'); btn.textContent = d ? '밝은 화면' : '다크 화면'; }
-    btn.addEventListener('click', function () {
-      var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-      root.setAttribute('data-theme', next);
-      try { localStorage.setItem('primer_theme_v1', next); } catch (e) {}
-      sync();
+    // 테마: 전환 창과 같은 세 칸(라이트, 다크, 시스템). 값은 primer-nav.js 의 PrimerTheme 이 저장한다.
+    var PT = window.PrimerTheme, seg = document.getElementById('theme');
+    if (!PT) { seg.parentNode.hidden = true; return; }
+    var IC = {
+      light: '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="2.8"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M3.4 12.6l.9-.9M11.7 4.3l.9-.9"/></svg>',
+      dark: '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M13.2 10.1A5.6 5.6 0 0 1 5.9 2.8a5.6 5.6 0 1 0 7.3 7.3z"/></svg>',
+      system: '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.8" y="2.6" width="12.4" height="8.6" rx="1.6"/><path d="M5.8 13.8h4.4M8 11.2v2.6"/></svg>'
+    };
+    var opts = [['light', '라이트'], ['dark', '다크'], ['system', '시스템']].map(function (o) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('data-pref', o[0]);
+      b.innerHTML = IC[o[0]]; b.appendChild(document.createTextNode(o[1]));
+      b.addEventListener('click', function () { PT.set(o[0]); sync(); });
+      seg.appendChild(b);
+      return b;
     });
+    function sync() {
+      var p = PT.get();
+      opts.forEach(function (b) { var on = b.getAttribute('data-pref') === p; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; });
+    }
+    seg.addEventListener('keydown', function (e) {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      var i = opts.indexOf(document.activeElement); if (i < 0) return;
+      e.preventDefault();
+      var n = opts[(i + (e.key === 'ArrowRight' ? 1 : 2)) % 3]; n.click(); n.focus();
+    });
+    document.addEventListener('primer-theme-change', sync);
+    PT.watch();
     sync();
   })();
 </script>
