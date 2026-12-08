@@ -11518,7 +11518,7 @@ function termMenu(open){const b=document.getElementById("termbtn"),m=document.ge
   if(open===undefined)open=m.hidden;m.hidden=!open;b.setAttribute("aria-expanded",String(open));
   if(open){const c=m.querySelector('[aria-checked="true"]')||m.querySelector(".term-opt");if(c)c.focus({preventScroll:true})}}
 function setTerm(k){termMenu(false);if(k===term)return;term=k;try{sessionStorage.setItem(TERM_K,k)}catch(e){}
-  gcEvent("term-"+k);top=null;errOpen=false;errArm=false;home();window.scrollTo(0,0);
+  gcEvent("term-"+k,"term_"+k);top=null;errOpen=false;errArm=false;home();window.scrollTo(0,0);
   try{document.getElementById("termbtn").focus({preventScroll:true})}catch(e){}}
 try{document.addEventListener("click",e=>{const t=e.target;if(!t||!t.closest)return;
     const o=t.closest(".term-opt");if(o){setTerm(o.dataset.term);return}
@@ -11591,7 +11591,9 @@ function finalHome(){
   <div class="fin-mid">중간고사 N제와 Reels는 <button type="button" id="tomid">중간고사</button>에 그대로 있어요.</div>
   ${footHtml(false)}`;
   bindTop("");
-  $app.querySelectorAll("a[data-fin]").forEach(a=>a.addEventListener("click",()=>gcEvent("final-pdf_"+a.dataset.fin.replace(/\D/g,""))));
+  /* 집계: 단원별 PDF 열기는 누를 때마다, 처음 연 사람 수는 브라우저당 한 번(+ 홍보 채널별) */
+  $app.querySelectorAll("a[data-fin]").forEach(a=>a.addEventListener("click",()=>{const n=a.dataset.fin.replace(/\D/g,"");
+    gcEvent("final-pdf_"+n);gcEvent("final-pdf-first","finpdf");const ch=gcChan();if(ch)gcEvent("final-pdf-first_"+ch,"finpdf_"+ch)}));
   const tm=document.getElementById("tomid");if(tm)tm.onclick=()=>setTerm("mid");
 }
 function landing(){
