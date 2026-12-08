@@ -3,25 +3,154 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>먼작기 주소가 바뀌었어요</title>
-<meta name="robots" content="noindex">
-<link rel="canonical" href="https://minj725.github.io/primer/meonjakgi/">
-<!-- 먼작기는 2026-12-06부터 /primer/meonjakgi/ 에 있다. 예전 주소(/primer/?promo=…, ?ref=…, ?mode=orche, #…)로 들어와도 뒤에 붙은 값을 그대로 넘긴다. -->
+<!-- 예전 먼작기 링크(/primer/?ref=…, ?promo, ?mode=orche, ?theme=…, #…)는 값을 그대로 붙여 먼작기로 보낸다.
+     아무것도 안 붙은 /primer/ 와 fbclid, utm_ 같은 추적 값만 붙은 주소는 서비스 고르기 화면을 보여 준다. (2026-12-06) -->
 <script>
   (function () {
-    var to = '/primer/meonjakgi/' + location.search + location.hash;
-    location.replace(to);
+    try {
+      var s = location.search, h = location.hash;
+      if ((h && h !== '#') || /[?&](ref|promo|mode|theme)(=|&|$)/.test(s)) {
+        location.replace('/primer/meonjakgi/' + s + h);
+        return;
+      }
+      var t = null;
+      try { t = localStorage.getItem('primer_theme_v1'); } catch (e) {}
+      if (t !== 'dark' && t !== 'light') t = (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', t);
+    } catch (e) {}
   })();
 </script>
-<noscript><meta http-equiv="refresh" content="0; url=/primer/meonjakgi/"></noscript>
+<title>Primer</title>
+<meta name="description" content="Primer: 먼작기, CloverDrive, Notes Live를 한곳에서 고르는 첫 화면">
+<link rel="icon" type="image/png" href="/primer/primer-logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@500&family=Gothic+A1:wght@800;900&display=swap" media="print" onload="this.media='all'">
 <style>
-  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f1eee8; color: #2b2724;
-         font-family: "IBM Plex Sans KR", system-ui, sans-serif; }
-  a { color: #8b0029; font-weight: 600; }
-  p { margin: 0; padding: 24px; text-align: center; line-height: 1.6; }
+  :root {
+    --primer-bg: #f1eee8; --primer-surface: #ffffff; --primer-ink: #221a1c; --primer-muted: #6f6467;
+    --primer-line: #ddd6cc; --primer-accent: #8b0029; --primer-accent-soft: #f3e2e7;
+    color-scheme: light;
+  }
+  :root[data-theme="dark"] {
+    --primer-bg: #160d10; --primer-surface: #21151a; --primer-ink: #ece8e3; --primer-muted: #a69a9d;
+    --primer-line: #3a2a30; --primer-accent: #d6496f; --primer-accent-soft: #3a1823;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column;
+    background: var(--primer-bg); color: var(--primer-ink);
+    font-family: "IBM Plex Sans KR", system-ui, -apple-system, "Apple SD Gothic Neo", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  main { flex: 1; width: 100%; max-width: 560px; margin: 0 auto; padding: 56px 20px 32px; }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand img { width: 44px; height: 44px; border-radius: 22%; display: block; }
+  .brand h1 { margin: 0; font-family: "Gothic A1", sans-serif; font-weight: 900; font-size: 30px; letter-spacing: -.01em; }
+  .lead { margin: 14px 0 28px; color: var(--primer-muted); font-size: 15px; line-height: 1.6; }
+  .list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+  .card {
+    display: flex; align-items: center; gap: 14px; min-height: 76px; padding: 16px 18px;
+    background: var(--primer-surface); border: 1px solid var(--primer-line); border-radius: 16px;
+    color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent;
+    transition: border-color .15s, background-color .15s, transform .15s;
+  }
+  a.card:hover { border-color: var(--primer-accent); background: var(--primer-accent-soft); }
+  a.card:active { transform: scale(.99); }
+  a.card:focus-visible { outline: 2px solid var(--primer-accent); outline-offset: 2px; }
+  .mark {
+    flex: 0 0 auto; width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center;
+    background: var(--primer-accent-soft); color: var(--primer-accent);
+    font-family: "Gothic A1", sans-serif; font-weight: 900; font-size: 19px;
+  }
+  .txt { flex: 1; min-width: 0; }
+  .name { display: block; font-family: "Gothic A1", sans-serif; font-weight: 800; font-size: 18px; }
+  .desc { display: block; word-break: keep-all; margin-top: 3px; color: var(--primer-muted); font-size: 14px; line-height: 1.45; }
+  .go { flex: 0 0 auto; color: var(--primer-accent); }
+  .go svg { width: 20px; height: 20px; display: block; }
+  .card.soon { opacity: .55; cursor: default; }
+  .card.soon .mark { background: transparent; border: 1px dashed var(--primer-line); color: var(--primer-muted); }
+  .tag {
+    flex: 0 0 auto; font-size: 12px; font-weight: 500; color: var(--primer-muted);
+    border: 1px solid var(--primer-line); border-radius: 999px; padding: 3px 9px;
+  }
+  footer {
+    width: 100%; max-width: 560px; margin: 0 auto; padding: 0 20px 28px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    color: var(--primer-muted); font-size: 13px;
+  }
+  .theme {
+    min-height: 36px; padding: 0 12px; border: 1px solid var(--primer-line); border-radius: 999px;
+    background: var(--primer-surface); color: var(--primer-ink); font: inherit; font-size: 13px; cursor: pointer;
+  }
+  .theme:hover { border-color: var(--primer-accent); }
+  .theme:focus-visible { outline: 2px solid var(--primer-accent); outline-offset: 2px; }
+  @media (max-width: 380px) {
+    main { padding-top: 36px; }
+    .brand h1 { font-size: 26px; }
+    .card { padding: 14px; gap: 12px; }
+  }
 </style>
 </head>
 <body>
-<p>먼작기 주소가 바뀌었어요.<br><a href="/primer/meonjakgi/">새 주소로 가기</a></p>
+<main>
+  <div class="brand">
+    <img src="/primer/primer-logo.png" alt="" width="44" height="44">
+    <h1>Primer</h1>
+  </div>
+  <p class="lead">쓰려는 서비스를 골라 주세요.</p>
+  <ul class="list" id="list">
+    <noscript>
+      <li><a class="card" href="/primer/meonjakgi/"><span class="txt"><span class="name">먼작기</span></span></a></li>
+      <li><a class="card" href="/primer/cloverdrive/"><span class="txt"><span class="name">CloverDrive</span></span></a></li>
+    </noscript>
+  </ul>
+</main>
+<footer>
+  <span>a Primer project</span>
+  <button class="theme" id="theme" type="button" aria-pressed="false">다크 화면</button>
+</footer>
+<script src="/primer/primer-nav.js"></script>
+<script>
+  (function () {
+    var list = document.getElementById('list');
+    var fallback = [
+      { id: 'meonjakgi', name: '먼작기', desc: '작년 기출 변형 N제와 4초 O/X 릴스', url: '/primer/meonjakgi/' },
+      { id: 'cloverdrive', name: 'CloverDrive', desc: '과목과 주차별로 모은 강의 녹음', url: '/primer/cloverdrive/' }
+    ];
+    var services = (window.PRIMER_NAV && Array.isArray(window.PRIMER_NAV.services)) ? window.PRIMER_NAV.services : fallback;
+    var arrow = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 4.5 13 10l-5.5 5.5"/></svg>';
+    function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+    services.forEach(function (sv) {
+      if (!sv || typeof sv.name !== 'string' || typeof sv.url !== 'string') return;
+      var li = document.createElement('li');
+      var soon = sv.soon === true;
+      var card = el(soon ? 'div' : 'a', 'card' + (soon ? ' soon' : ''));
+      if (soon) card.setAttribute('aria-disabled', 'true');
+      else card.href = sv.url.replace(/^https:\/\/minj725\.github\.io(?=\/primer\/)/, '');
+      card.appendChild(el('span', 'mark', sv.name.charAt(0).toUpperCase())).setAttribute('aria-hidden', 'true');
+      var txt = el('span', 'txt');
+      txt.appendChild(el('span', 'name', sv.name));
+      if (sv.desc) txt.appendChild(el('span', 'desc', sv.desc));
+      card.appendChild(txt);
+      if (soon) card.appendChild(el('span', 'tag', '준비 중'));
+      else { var g = el('span', 'go'); g.innerHTML = arrow; card.appendChild(g); }
+      li.appendChild(card);
+      list.appendChild(li);
+    });
+
+    var root = document.documentElement, btn = document.getElementById('theme');
+    function sync() { var d = root.getAttribute('data-theme') === 'dark'; btn.setAttribute('aria-pressed', d ? 'true' : 'false'); btn.textContent = d ? '밝은 화면' : '다크 화면'; }
+    btn.addEventListener('click', function () {
+      var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      root.setAttribute('data-theme', next);
+      try { localStorage.setItem('primer_theme_v1', next); } catch (e) {}
+      sync();
+    });
+    sync();
+  })();
+</script>
 </body>
 </html>
