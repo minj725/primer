@@ -4,6 +4,7 @@ import type {
   ActivityLog,
   ActivityLogAction,
   AppSettings,
+  DeviceInfo,
   Like,
   Recording,
   RecordingAddedBy,
@@ -28,7 +29,126 @@ const KEYS = {
   theme: 'primer_rec_theme',
   logs: 'primer_rec_logs',
   adminPin: 'primer_rec_admin_pin',
+  device: 'primer_rec_device',
 } as const;
+
+// ---------- 그룹 링크로 들어온 기기 ----------
+
+export function getSavedDevice(): DeviceInfo | null {
+  try {
+    const raw = window.localStorage.getItem(KEYS.device);
+    if (!raw) return null;
+    const d = JSON.parse(raw) as DeviceInfo;
+    if (d && d.key && d.groupId && d.username) return d;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function saveDevice(d: DeviceInfo): void {
+  try {
+    window.localStorage.setItem(KEYS.device, JSON.stringify(d));
+  } catch {
+    // ignore
+  }
+}
+
+export function clearSavedDevice(): void {
+  try {
+    window.localStorage.removeItem(KEYS.device);
+  } catch {
+    // ignore
+  }
+}
+
+function isRpcMissing(error: { code?: string } | null): boolean {
+  return Boolean(error && (error.code === 'PGRST202' || error.code === '42883'));
+}
+
+/** 그룹 링크로 처음 들어와 username을 정하면 기기 키를 받는다 */
+export async function joinGroupAsync(
+  groupId: string,
+  groupName: string,
+  username: string,
+): Promise<{ ok: true; device: DeviceInfo } | { ok: false; error: string }> {
+  const name = username.trim().slice(0, 20);
+  if (!name) return { ok: false, error: '이름을 적어 주세요.' };
+  if (!supabase) {
+    const device: DeviceInfo = { key: createId('dev'), groupId, groupName, username: name };
+    saveDevice(device);
+    return { ok: true, device };
+  }
+  const { data, error } = await supabase.rpc('join_group', {
+    p_group_id: groupId,
+    p_username: name,
+  });
+  const row = ((data ?? []) as { device_key: string; group_id: string; group_name: string; username: string }[])[0];
+  if (error || !row) {
+    if (error?.message?.includes('GROUP_NOT_FOUND')) {
+      return { ok: false, error: '없는 그룹 링크예요. 링크를 다시 확인해 주세요.' };
+    }
+    return { ok: false, error: '들어가지 못했어요. 잠시 후 다시 시도해 주세요.' };
+  }
+  const device: DeviceInfo = {
+    key: row.device_key,
+    groupId: row.group_id,
+    groupName: row.group_name,
+    username: row.username,
+  };
+  saveDevice(device);
+  return { ok: true, device };
+}
+
+/** 저장된 기기 키가 서버에 아직 있는지 확인하고 최신 이름을 받는다. 서버에 없으면 지운다 */
+export async function refreshDeviceAsync(): Promise<DeviceInfo | null> {
+  const saved = getSavedDevice();
+  if (!saved || !supabase) return saved;
+  try {
+    const { data, error } = await supabase.rpc('get_device', { p_device_key: saved.key });
+    if (error) return saved; // 서버 오류면 그대로 둔다
+    const row = ((data ?? []) as { group_id: string; group_name: string; username: string }[])[0];
+    if (!row) {
+      clearSavedDevice();
+      return null;
+    }
+    const next: DeviceInfo = {
+      key: saved.key,
+      groupId: row.group_id,
+      groupName: row.group_name,
+      username: row.username,
+    };
+    saveDevice(next);
+    return next;
+  } catch {
+    return saved;
+  }
+}
+
+export async function setUsernameAsync(username: string): Promise<DeviceInfo | null> {
+  const saved = getSavedDevice();
+  const name = username.trim().slice(0, 20);
+  if (!saved || !name) return null;
+  if (supabase) {
+    const { data, error } = await supabase.rpc('set_username', {
+      p_device_key: saved.key,
+      p_username: name,
+    });
+    if (error || data !== true) return null;
+  }
+  const next = { ...saved, username: name };
+  saveDevice(next);
+  return next;
+}
+
+/** 이 기기에서 볼 수 있는 녹음인지 (로컬 저장 모드용. 서버 모드에서는 서버가 거른다) */
+function canSeeLocally(rec: Recording, device: DeviceInfo | null, isAdmin: boolean): boolean {
+  if (isAdmin) return true;
+  // 예전 로컬 데이터(그룹 칸 없음)는 서버 이전 규칙과 같게: 오케 그룹, 민재 녹음은 모두에게
+  const isGlobal = rec.isGlobal ?? ['서민재', '민재'].includes((rec.recorder ?? '').replace(/\s+/g, ''));
+  if (isGlobal) return true;
+  return Boolean(device && (rec.groupId ?? 'orche') === device.groupId);
+}
 
 export function getSavedAdminPin(): string | null {
   try {
@@ -190,6 +310,8 @@ interface DbRecordingRow {
   source: string;
   hidden: boolean;
   added_by?: string | null;
+  group_id?: string | null;
+  is_global?: boolean | null;
   created_at: string;
 }
 
@@ -229,6 +351,8 @@ function mapDbRecording(row: DbRecordingRow): Recording {
     source,
     hidden: row.hidden,
     addedBy: row.added_by === 'admin' ? 'admin' : 'user',
+    groupId: row.group_id ?? null,
+    isGlobal: row.is_global ?? false,
     createdAt: row.created_at,
   };
 }
@@ -244,9 +368,43 @@ function isMissingColumnError(error: { code?: string; message?: string } | null)
 export interface AddOptions {
   /** 관리자 모드에서 올리는지. 로그에 '관리자'로 남고 나중에 골라 되돌릴 수 있다 */
   asAdmin?: boolean;
+  /** 관리자 PIN (서버 함수가 확인) */
+  adminPin?: string | null;
 }
 
-function toDbInsertRow(input: Omit<Recording, 'id' | 'createdAt'>, opts: AddOptions) {
+/** 관리자가 아니면 기기 그룹, 관리자면 고른 공개 범위. 'global'이면 모두에게 */
+function resolveVisibility(
+  input: { visibility?: string },
+  opts: AddOptions,
+  device: DeviceInfo | null,
+): { groupId: string | null; isGlobal: boolean } {
+  if (opts.asAdmin) {
+    const vis = input.visibility;
+    if (vis === 'global') return { groupId: device?.groupId ?? 'orche', isGlobal: true };
+    if (vis) return { groupId: vis, isGlobal: false };
+    return { groupId: device?.groupId ?? 'orche', isGlobal: false };
+  }
+  return { groupId: device?.groupId ?? null, isGlobal: false };
+}
+
+function toRpcRow(input: Omit<Recording, 'id' | 'createdAt'> & { visibility?: string }) {
+  return {
+    url: input.url,
+    subject: input.subject,
+    week: input.week,
+    week_label: input.weekLabel ?? null,
+    lecture_date: input.lectureDate,
+    professor: input.professor ?? null,
+    recorder: input.recorder || '익명',
+    duration_min: input.durationMin,
+    tags: input.tags,
+    note: input.note ?? null,
+    source: input.source,
+    visibility: input.visibility ?? null,
+  };
+}
+
+function toDbInsertRow(input: NewRecordingInput, opts: AddOptions) {
   return {
     url: input.url,
     subject: input.subject,
@@ -277,19 +435,31 @@ function snapshotOf(rec: Recording): Record<string, unknown> {
   return JSON.parse(JSON.stringify(rec)) as Record<string, unknown>;
 }
 
-export async function loadAllData(): Promise<StoreSnapshot> {
+export async function loadAllData(adminPin: string | null = null): Promise<StoreSnapshot> {
   if (!supabase) {
-    return loadLocalSnapshot();
+    const snap = loadLocalSnapshot();
+    const device = getSavedDevice();
+    const isAdmin = Boolean(adminPin) && adminPin === snap.settings.adminPin;
+    return { ...snap, recordings: snap.recordings.filter((r) => canSeeLocally(r, device, isAdmin)) };
   }
 
   const voterKey = getOrCreateVoterKey();
+  const device = getSavedDevice();
 
-  const [subjRes, recRes, likeRes, settingsRes] = await Promise.all([
+  const [subjRes, recRpcRes, likeRes, settingsRes] = await Promise.all([
     supabase.from('subjects').select('*').order('created_at', { ascending: true }),
-    supabase.from('recordings').select('*').order('created_at', { ascending: false }),
+    supabase.rpc('list_recordings', {
+      p_device_key: device?.key ?? '',
+      p_admin_pin: adminPin ?? '',
+    }),
     supabase.from('likes').select('recording_id, voter_key, created_at'),
     supabase.rpc('get_public_settings'),
   ]);
+
+  // 서버에 그룹 기능(migration_261208a.sql)이 아직 없으면 예전처럼 표에서 바로 읽는다
+  const recRes = isRpcMissing(recRpcRes.error)
+    ? await supabase.from('recordings').select('*').order('created_at', { ascending: false })
+    : recRpcRes;
 
   if (subjRes.error) throw subjRes.error;
   if (recRes.error) throw recRes.error;
@@ -369,17 +539,27 @@ function logLocalCreate(subjects: Subject[], created: Recording): void {
   });
 }
 
+export type NewRecordingInput = Omit<Recording, 'id' | 'createdAt'> & { visibility?: string };
+
+const NO_GROUP_ERROR = '그룹 링크로 들어온 기기에서만 올릴 수 있어요. 단톡방의 CloverDrive 링크로 다시 들어와 주세요.';
+
 export async function addRecordingAsync(
-  input: Omit<Recording, 'id' | 'createdAt'>,
+  input: NewRecordingInput,
   opts: AddOptions = {},
 ): Promise<{ ok: true; recording: Recording } | { ok: false; error: string }> {
+  const device = getSavedDevice();
+  if (!device && !opts.asAdmin) {
+    return { ok: false, error: NO_GROUP_ERROR };
+  }
   if (!supabase) {
     const snap = loadLocalSnapshot();
     if (snap.recordings.some((r) => r.url === input.url)) {
       return { ok: false, error: '이미 등록된 클로바노트 링크예요.' };
     }
+    const { visibility: _v, ...rest } = input;
     const created: Recording = {
-      ...input,
+      ...rest,
+      ...resolveVisibility(input, opts, device),
       addedBy: opts.asAdmin ? 'admin' : 'user',
       id: createId('rec'),
       createdAt: new Date().toISOString(),
@@ -392,19 +572,33 @@ export async function addRecordingAsync(
     return { ok: true, recording: created };
   }
 
-  const row = toDbInsertRow(input, opts);
-  let { data, error } = await supabase.from('recordings').insert(row).select('*').single();
-  if (isMissingColumnError(error)) {
-    ({ data, error } = await supabase
-      .from('recordings')
-      .insert(withoutNewColumns(row))
-      .select('*')
-      .single());
+  const rpc = await supabase.rpc('add_recordings', {
+    p_device_key: device?.key ?? '',
+    p_admin_pin: opts.adminPin ?? '',
+    p_rows: [toRpcRow(input)],
+  });
+  let data: unknown = ((rpc.data ?? []) as unknown[])[0];
+  let error = rpc.error;
+  if (isRpcMissing(error)) {
+    // 서버에 그룹 기능이 아직 없으면 예전처럼 표에 바로 넣는다
+    const row = toDbInsertRow(input, opts);
+    ({ data, error } = await supabase.from('recordings').insert(row).select('*').single());
+    if (isMissingColumnError(error)) {
+      ({ data, error } = await supabase
+        .from('recordings')
+        .insert(withoutNewColumns(row))
+        .select('*')
+        .single());
+    }
   }
 
-  if (error) {
-    if (error.code === '23505') {
+  if (error || !data) {
+    if (error?.code === '23505') {
       return { ok: false, error: '이미 등록된 클로바노트 링크예요.' };
+    }
+    if (error?.message?.includes('NO_GROUP')) {
+      clearSavedDevice();
+      return { ok: false, error: NO_GROUP_ERROR };
     }
     return { ok: false, error: '서버에 저장하지 못했어요. 잠시 후 다시 시도해 주세요.' };
   }
@@ -476,9 +670,13 @@ export async function updateRecordingMetadataAsync(
 }
 
 export async function addRecordingsBatchAsync(
-  inputs: Omit<Recording, 'id' | 'createdAt'>[],
+  inputs: NewRecordingInput[],
   opts: AddOptions = {},
 ): Promise<{ added: Recording[]; skippedCount: number }> {
+  const device = getSavedDevice();
+  if (!device && !opts.asAdmin) {
+    throw new Error(NO_GROUP_ERROR);
+  }
   if (!supabase) {
     const snap = loadLocalSnapshot();
     const existingUrls = new Set(snap.recordings.map((r) => r.url));
@@ -491,8 +689,10 @@ export async function addRecordingsBatchAsync(
         continue;
       }
       existingUrls.add(input.url);
+      const { visibility: _v, ...rest } = input;
       added.push({
-        ...input,
+        ...rest,
+        ...resolveVisibility(input, opts, device),
         addedBy: opts.asAdmin ? 'admin' : 'user',
         id: createId('rec'),
         createdAt: new Date().toISOString(),
@@ -506,12 +706,20 @@ export async function addRecordingsBatchAsync(
     return { added, skippedCount };
   }
 
-  const existingRes = await supabase.from('recordings').select('url');
+  // 다른 그룹 녹음까지 포함해 이미 있는 링크를 서버에서 확인
+  const urls = inputs.map((i) => i.url);
+  let existingRes = await supabase.rpc('recording_url_exists', { p_urls: urls });
+  const groupRpc = !isRpcMissing(existingRes.error);
+  if (!groupRpc) {
+    existingRes = await supabase.from('recordings').select('url');
+  }
   const existingUrls = new Set(
-    ((existingRes.data ?? []) as { url: string }[]).map((r) => r.url),
+    ((existingRes.data ?? []) as (string | { url: string; recording_url_exists?: string })[]).map((r) =>
+      typeof r === 'string' ? r : r.recording_url_exists ?? r.url,
+    ),
   );
 
-  const toInsert = [];
+  const fresh: NewRecordingInput[] = [];
   let skippedCount = 0;
   for (const input of inputs) {
     if (existingUrls.has(input.url)) {
@@ -519,13 +727,24 @@ export async function addRecordingsBatchAsync(
       continue;
     }
     existingUrls.add(input.url);
-    toInsert.push(toDbInsertRow(input, opts));
+    fresh.push(input);
   }
 
-  if (toInsert.length === 0) {
+  if (fresh.length === 0) {
     return { added: [], skippedCount };
   }
 
+  if (groupRpc) {
+    const { data, error } = await supabase.rpc('add_recordings', {
+      p_device_key: device?.key ?? '',
+      p_admin_pin: opts.adminPin ?? '',
+      p_rows: fresh.map(toRpcRow),
+    });
+    if (error) throw error;
+    return { added: ((data ?? []) as DbRecordingRow[]).map(mapDbRecording), skippedCount };
+  }
+
+  const toInsert = fresh.map((input) => toDbInsertRow(input, opts));
   let { data, error } = await supabase.from('recordings').insert(toInsert).select('*');
   if (isMissingColumnError(error)) {
     ({ data, error } = await supabase
@@ -789,6 +1008,31 @@ export async function adminListActivityLogsAsync(
           ? 'user'
           : null,
   }));
+}
+
+/** 관리자: 녹음 공개 범위 바꾸기 ('global' 또는 그룹 id) */
+export async function adminSetVisibilityAsync(
+  pin: string,
+  recordingId: string,
+  visibility: string,
+): Promise<boolean> {
+  if (!supabase) {
+    const snap = loadLocalSnapshot();
+    const list = snap.recordings.map((r) =>
+      r.id !== recordingId
+        ? r
+        : visibility === 'global'
+          ? { ...r, isGlobal: true }
+          : { ...r, isGlobal: false, groupId: visibility },
+    );
+    return safeWriteJson(KEYS.recordings, list);
+  }
+  const { data, error } = await supabase.rpc('admin_set_recording_visibility', {
+    p_pin: pin,
+    p_recording_id: recordingId,
+    p_visibility: visibility,
+  });
+  return !error && data === true;
 }
 
 const REVERTIBLE_ACTIONS: ActivityLogAction[] = ['create', 'admin_edit', 'refresh', 'hide', 'restore'];

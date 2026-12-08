@@ -8,8 +8,60 @@ import { Heading } from '@astryxdesign/core/Heading';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Text } from '@astryxdesign/core/Text';
 import { VStack } from '@astryxdesign/core/VStack';
-import { TAG_LABELS, type Recording, type RecordingTag, type Subject } from '../types/recording';
-import type { AdminRecordingPatch } from '../store/recordingStore';
+import {
+  TAG_LABELS,
+  type DeviceInfo,
+  type Recording,
+  type RecordingTag,
+  type Subject,
+} from '../types/recording';
+import type { AdminRecordingPatch, NewRecordingInput } from '../store/recordingStore';
+import { GROUPS } from '../config/app';
+import { normalizeRecorderName } from '../utils/duplicates';
+
+/** 관리자가 올릴 때 공개 범위. auto = 서민재 녹음이면 모두에게, 아니면 그룹에만 */
+type VisibilityChoice = 'auto' | 'global' | string;
+
+function isMinjae(name: string): boolean {
+  const n = normalizeRecorderName(name);
+  return n === '서민재' || n === '민재';
+}
+
+function resolveChoice(choice: VisibilityChoice, recorder: string, device: DeviceInfo | null): string {
+  if (choice !== 'auto') return choice;
+  return isMinjae(recorder) ? 'global' : (device?.groupId ?? 'orche');
+}
+
+function visibilityLabel(vis: string): string {
+  return vis === 'global' ? '모두에게 공개' : `${GROUPS[vis] ?? vis} 그룹에만`;
+}
+
+function VisibilitySelect({
+  id,
+  value,
+  onChange,
+}: {
+  id: string;
+  value: VisibilityChoice;
+  onChange: (v: VisibilityChoice) => void;
+}) {
+  return (
+    <div className="rec-field">
+      <label className="rec-field-label" htmlFor={id}>
+        공개 범위 (관리자)
+      </label>
+      <select id={id} className="rec-native-select" value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="auto">자동 (서민재 녹음은 모두에게, 나머지는 그룹에만)</option>
+        <option value="global">모두에게 공개</option>
+        {Object.entries(GROUPS).map(([gid, name]) => (
+          <option key={gid} value={gid}>
+            {name} 그룹에만
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
 import {
   buildBookmarkletCode,
   type BookmarkletImportData,
@@ -62,8 +114,9 @@ interface UploadModalProps {
   incomingBookmarklet: BookmarkletImportData | null;
   onConsumeBookmarklet: () => void;
   adminPin: string | null;
+  device: DeviceInfo | null;
   onAddSingle: (
-    input: Omit<Recording, 'id' | 'createdAt'>,
+    input: NewRecordingInput,
   ) => Promise<{ ok: true; recording: Recording } | { ok: false; error: string }>;
   onUpdateExisting: (
     input: Omit<Recording, 'id' | 'createdAt'>,
@@ -73,7 +126,7 @@ interface UploadModalProps {
     patch: AdminRecordingPatch,
   ) => Promise<{ ok: true; recording: Recording } | { ok: false; error: string }>;
   onAddBatch: (
-    inputs: Omit<Recording, 'id' | 'createdAt'>[],
+    inputs: NewRecordingInput[],
   ) => Promise<{ added: Recording[]; skippedCount: number }>;
 }
 
@@ -152,6 +205,7 @@ export function UploadModal({
   incomingBookmarklet,
   onConsumeBookmarklet,
   adminPin,
+  device,
   onAddSingle,
   onUpdateExisting,
   onAdminUpdateExisting,
@@ -179,6 +233,8 @@ export function UploadModal({
   const [directError, setDirectError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [sameLectureAck, setSameLectureAck] = useState(false);
+  const [visibility, setVisibility] = useState<VisibilityChoice>('auto');
+  const [kakaoVisibility, setKakaoVisibility] = useState<VisibilityChoice>('auto');
   const mergedForIdRef = useRef<string | null>(null);
 
   // Kakao CSV/TXT import state
@@ -196,6 +252,12 @@ export function UploadModal({
     setWeekLabel(w ? `${w}주차` : '1주차');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
+
+  // 그룹 링크로 들어온 기기면 녹음자 칸에 내 이름을 미리 채운다 (관리자는 다른 사람 녹음을 올릴 때가 많아 비워 둔다)
+  useEffect(() => {
+    if (isOpen && device && !adminPin && !recorder.trim()) setRecorder(device.username);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, device?.username, adminPin]);
 
   useEffect(() => {
     if (!incomingBookmarklet) return;
@@ -404,7 +466,10 @@ export function UploadModal({
       const cleanWeekLabel = weekLabel.trim() || '1주차';
       const cleanDuration =
         Number.isFinite(parsedDuration) && parsedDuration > 0 ? parsedDuration : null;
-      const payload: Omit<Recording, 'id' | 'createdAt'> = {
+      const payload: NewRecordingInput = {
+        visibility: adminPin
+          ? resolveChoice(visibility, recorder.trim() || existingMatch?.recorder || '', device)
+          : undefined,
         url: detectedUrl,
         subject: subjectId,
         week: extractPrimaryWeekNumber(cleanWeekLabel),
@@ -574,7 +639,8 @@ export function UploadModal({
     setSubmitting(true);
     setKakaoError('');
     try {
-      const inputs: Omit<Recording, 'id' | 'createdAt'>[] = selectedCandidates.map((c) => ({
+      const inputs: NewRecordingInput[] = selectedCandidates.map((c) => ({
+        visibility: adminPin ? resolveChoice(kakaoVisibility, c.recorder, device) : undefined,
         url: c.url,
         subject: c.subject,
         week: extractPrimaryWeekNumber(c.weekLabel) ?? c.week,
@@ -1050,6 +1116,20 @@ export function UploadModal({
                 </Text>
               </div>
 
+              {adminPin && !isUpdateMode && (
+                <>
+                  <VisibilitySelect id="rec-visibility" value={visibility} onChange={setVisibility} />
+                  <Text type="supporting" size="sm">
+                    {visibilityLabel(resolveChoice(visibility, recorder.trim(), device))}
+                  </Text>
+                </>
+              )}
+              {!adminPin && device && !isUpdateMode && (
+                <Text type="supporting" size="sm">
+                  {device.groupName} 그룹과 관리자에게만 보여요.
+                </Text>
+              )}
+
               <HStack gap={2} justify="end">
                 <Button
                   variant="secondary"
@@ -1288,6 +1368,14 @@ export function UploadModal({
                       );
                     })}
                   </div>
+
+                  {adminPin && (
+                    <VisibilitySelect
+                      id="rec-kakao-visibility"
+                      value={kakaoVisibility}
+                      onChange={setKakaoVisibility}
+                    />
+                  )}
 
                   <HStack gap={2} justify="end">
                     <Button
