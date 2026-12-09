@@ -1195,12 +1195,14 @@ export function UploadModal({
                   style={{ display: 'none' }}
                   onChange={handleFileChange}
                 />
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  label="샘플 카톡 파일로 체험하기"
-                  onClick={() => processKakaoContent(SAMPLE_KAKAO_TXT, '샘플_대화.csv')}
-                />
+                {adminPin && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    label="샘플 카톡 파일로 체험하기"
+                    onClick={() => processKakaoContent(SAMPLE_KAKAO_TXT, '샘플_대화.csv')}
+                  />
+                )}
                 {kakaoFileName && (
                   <Text type="supporting" size="sm">
                     {kakaoFileName}
