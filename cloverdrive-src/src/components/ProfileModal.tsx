@@ -4,7 +4,6 @@ import { Button } from '@astryxdesign/core/Button';
 import { Dialog } from '@astryxdesign/core/Dialog';
 import { Heading } from '@astryxdesign/core/Heading';
 import { HStack } from '@astryxdesign/core/HStack';
-import { Text } from '@astryxdesign/core/Text';
 import { VStack } from '@astryxdesign/core/VStack';
 import type { DeviceInfo } from '../types/recording';
 
@@ -16,7 +15,7 @@ interface ProfileModalProps {
   onOpenAdmin: () => void;
 }
 
-/** username 단추를 누르면 뜨는 창: 내 그룹, 이름 바꾸기, 관리자 들어가기 */
+/** username 단추를 누르면 뜨는 창: 이름 바꾸기, 관리자 들어가기 */
 export function ProfileModal({ isOpen, onOpenChange, device, onRename, onOpenAdmin }: ProfileModalProps) {
   const [name, setName] = useState(device.username);
   const [busy, setBusy] = useState(false);
@@ -48,9 +47,6 @@ export function ProfileModal({ isOpen, onOpenChange, device, onRename, onOpenAdm
             <Heading level={2} weight="bold">
               {device.username}
             </Heading>
-            <Text type="supporting" size="sm">
-              {device.groupName} 그룹
-            </Text>
           </div>
           <button
             type="button"
@@ -80,9 +76,6 @@ export function ProfileModal({ isOpen, onOpenChange, device, onRename, onOpenAdm
                 }}
               />
             </div>
-            <Text type="supporting" size="sm">
-              {device.groupName} 그룹 녹음과 서민재 녹음이 보여요.
-            </Text>
             <HStack gap={2} justify="between" align="center">
               <Button
                 variant="ghost"

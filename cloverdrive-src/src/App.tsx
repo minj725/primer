@@ -23,6 +23,7 @@ import {
   adminSetVisibilityAsync,
   adminUpdateRecordingAsync,
   getSavedDevice,
+  clearSavedDevice,
   joinGroupAsync,
   refreshDeviceAsync,
   setUsernameAsync,
@@ -176,6 +177,15 @@ export function App() {
     } finally {
       setJoinBusy(false);
     }
+  };
+
+  // 그룹에서 나가기: 이 기기에 저장한 키만 지운다. 서버의 기기 행은 그대로 두고 다시 쓰지 않는다
+  const handleLeaveGroup = () => {
+    clearSavedDevice();
+    setDevice(null);
+    setProfileOpen(false);
+    gcOnce('cd-leave');
+    void reloadFromStore();
   };
 
   const handleRename = async (name: string) => {
@@ -473,6 +483,8 @@ export function App() {
         <Header
           isAdmin={isAdmin}
           username={device?.username ?? null}
+          groupName={!isAdmin ? device?.groupName ?? null : null}
+          onLeaveGroup={handleLeaveGroup}
           onOpenUpload={handleOpenUpload}
           onOpenAdmin={() => (device && !isAdmin ? setProfileOpen(true) : setAdminOpen(true))}
         />
