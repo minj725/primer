@@ -16,8 +16,9 @@ window.PRIMER_NAV = {
   services: [
     { id: 'meonjakgi', name: '먼작기', desc: '작년 기출 변형 N제와 4초 O/X 릴스', url: 'https://minj725.github.io/primer/meonjakgi/' },
     { id: 'cloverdrive', name: 'CloverDrive', desc: '과목과 주차별로 모은 강의 녹음', url: 'https://minj725.github.io/primer/cloverdrive/' },
-    // soon: true 면 흐리게 "준비 중"으로 보이고 눌리지 않습니다. Notes Live 배포(#18) 날 soon: true 를 지웁니다.
-    { id: 'notes-live', name: 'Notes Live', desc: '수업 들으며 쓰는 필기', url: 'https://minj725.github.io/primer/notes-live/', soon: true }
+    // soon: true 면 흐리게 "준비 중"으로 보이고 눌리지 않습니다. beta: true 면 들어갈 수 있고 이름 옆에 "베타"가 붙습니다.
+    // Notes Live는 261209a(실시간 전사 최소 판)부터 베타로 공개합니다.
+    { id: 'notes-live', name: 'Notes Live', desc: '수업 들으며 쓰는 필기', url: 'https://minj725.github.io/primer/notes-live/', beta: true }
   ]
 };
 
@@ -80,7 +81,8 @@ window.PRIMER_NAV = {
         name: it.name,
         desc: typeof it.desc === 'string' ? it.desc : '',
         url: it.url,
-        soon: it.soon === true
+        soon: it.soon === true,
+        beta: it.beta === true
       });
     });
     return out;
@@ -139,6 +141,7 @@ window.PRIMER_NAV = {
     '.seg button[aria-checked="true"]{background:var(--_a);color:var(--primer-on-accent,#fff);font-weight:700}',
     '.seg button:focus-visible{outline:2px solid var(--_a);outline-offset:1px}',
     '@media (max-width:340px){.seg button{padding:0 7px;gap:3px}.tlab{font-size:13px}}',
+    '.beta{display:inline-block;margin-left:6px;padding:0 6px;border:1px solid var(--_l);border-radius:999px;font-size:11px;font-weight:500;line-height:16px;color:var(--_m);vertical-align:1px}',
     '.row.soon{cursor:default;opacity:.55}.row.soon:hover{background:transparent}.row.soon .here{color:var(--_m);background:transparent;border:1px solid var(--_l)}',
     '.row[aria-current="page"]:hover{background:transparent}',
     '@media (prefers-reduced-motion:no-preference){.panel:not([hidden]){animation:pin .14s ease-out}',
@@ -242,6 +245,12 @@ window.PRIMER_NAV = {
       var nm = document.createElement('span');
       nm.className = 'name';
       nm.textContent = sv.name;
+      if (sv.beta) {
+        var bt = document.createElement('span');
+        bt.className = 'beta';
+        bt.textContent = '베타';
+        nm.appendChild(bt);
+      }
       a.appendChild(nm);
       if (sv.desc) {
         var ds = document.createElement('span');

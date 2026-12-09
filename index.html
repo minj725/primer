@@ -72,6 +72,7 @@
   .go svg { width: 20px; height: 20px; display: block; }
   .card.soon { opacity: .55; cursor: default; }
   .card.soon .mark { background: transparent; border: 1px dashed var(--primer-line); color: var(--primer-muted); }
+  .tag.beta { display: inline-block; margin-left: 8px; padding: 1px 8px; font-family: inherit; font-weight: 500; font-size: 12px; vertical-align: 2px; }
   .tag {
     flex: 0 0 auto; font-size: 12px; font-weight: 500; color: var(--primer-muted);
     border: 1px solid var(--primer-line); border-radius: 999px; padding: 3px 9px;
@@ -138,7 +139,9 @@
       else card.href = sv.url.replace(/^https:\/\/minj725\.github\.io(?=\/primer\/)/, '');
       card.appendChild(el('span', 'mark', sv.name.charAt(0).toUpperCase())).setAttribute('aria-hidden', 'true');
       var txt = el('span', 'txt');
-      txt.appendChild(el('span', 'name', sv.name));
+      var nmEl = el('span', 'name', sv.name);
+      if (sv.beta === true) nmEl.appendChild(el('span', 'tag beta', '베타'));
+      txt.appendChild(nmEl);
       if (sv.desc) txt.appendChild(el('span', 'desc', sv.desc));
       card.appendChild(txt);
       if (soon) card.appendChild(el('span', 'tag', '준비 중'));
