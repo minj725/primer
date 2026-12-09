@@ -8,9 +8,11 @@
 // 2) 전환 버튼: 각 서비스 화면에 <primer-switcher current="서비스 id"></primer-switcher> 를 넣고
 //    이 파일을 <script src="/primer/primer-nav.js" defer></script> 로 불러오면 버튼이 그려집니다.
 //    색은 그 화면의 --primer-* 색 값(없으면 먼작기 라이트 색)을 따라갑니다.
-//    버튼을 열 때 primer-nav-open, 다른 서비스로 갈 때 primer-nav-go(detail.id) 이벤트를 냅니다.
+//    버튼을 열 때 primer-nav-open, 다른 서비스로 갈 때 primer-nav-go(detail.id), 맨 위 로고로 첫 화면에 갈 때 primer-nav-home 이벤트를 냅니다.
 window.PRIMER_NAV = {
   version: 1,
+  // 첫 화면(서비스 고르기). 전환 창 맨 위 Primer 로고를 누르면 여기로 갑니다(같은 탭).
+  home: 'https://minj725.github.io/primer/',
   services: [
     { id: 'meonjakgi', name: '먼작기', desc: '작년 기출 변형 N제와 4초 O/X 릴스', url: 'https://minj725.github.io/primer/meonjakgi/' },
     { id: 'cloverdrive', name: 'CloverDrive', desc: '과목과 주차별로 모은 강의 녹음', url: 'https://minj725.github.io/primer/cloverdrive/' },
@@ -110,6 +112,11 @@ window.PRIMER_NAV = {
     '.panel[hidden]{display:none}',
     '.title{display:flex;align-items:center;gap:6px;padding:8px 10px 6px;font-weight:800;font-size:13px;letter-spacing:.06em;color:var(--_m)}',
     '.title b{color:var(--_a);font-weight:900;letter-spacing:0;font-size:15px}',
+    'a.title{position:relative;min-height:40px;padding:6px 10px;border-radius:10px;text-decoration:none;outline:none;-webkit-tap-highlight-color:transparent}',
+    'a.title:hover,a.title:focus-visible{background:var(--_as)}',
+    'a.title:focus-visible{box-shadow:inset 0 0 0 2px var(--_a)}',
+    'a.title img,a.title svg.logo{width:22px;height:22px;border-radius:22%;display:block;flex:0 0 auto}',
+    'a.title .hm{margin-left:auto;font-size:12px;font-weight:600;letter-spacing:0;color:var(--_m)}',
     '.row{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;align-items:center;min-height:52px;',
     'padding:8px 10px;border-radius:10px;color:var(--_i);text-decoration:none;outline:none}',
     '.row:hover,.row:focus-visible{background:var(--_as)}',
@@ -200,11 +207,32 @@ window.PRIMER_NAV = {
     panel.setAttribute('role', 'region');
     panel.setAttribute('aria-label', 'Primer 서비스 목록');
     panel.hidden = true;
-    var title = document.createElement('div');
+    // 맨 위 Primer 로고 줄: home 주소가 있으면 눌러서 첫 화면(서비스 고르기)으로 간다. 줄 전체가 눌리는 자리다.
+    var home = window.PRIMER_NAV && typeof window.PRIMER_NAV.home === 'string' && window.PRIMER_NAV.home.indexOf('https://') === 0 ? window.PRIMER_NAV.home : '';
+    var title = document.createElement(home ? 'a' : 'div');
     title.className = 'title';
+    if (home) {
+      title.href = home;
+      title.setAttribute('aria-label', 'Primer 첫 화면으로');
+      var lg = document.createElement('img');
+      lg.src = home + 'primer-logo.png';
+      lg.alt = '';
+      lg.width = 22;
+      lg.height = 22;
+      // 그림을 못 불러오면(인터넷 없음 등) 이 파일에 그려 둔 P_ 로고로 바꾼다
+      lg.onerror = function () { try { lg.insertAdjacentHTML('afterend', LOGO); lg.parentNode.removeChild(lg); } catch (e) {} };
+      title.appendChild(lg);
+      title.addEventListener('click', function () { self._emit('primer-nav-home', { url: home }); });
+    }
     var b = document.createElement('b');
     b.textContent = 'Primer';
     title.appendChild(b);
+    if (home) {
+      var hm = document.createElement('span');
+      hm.className = 'hm';
+      hm.textContent = '첫 화면';
+      title.appendChild(hm);
+    }
     panel.appendChild(title);
 
     services.forEach(function (sv) {
@@ -314,7 +342,7 @@ window.PRIMER_NAV = {
     });
     panel.addEventListener('keydown', function (e) {
       if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-      var rows = Array.prototype.slice.call(panel.querySelectorAll('a.row,.seg button[aria-checked="true"]'));
+      var rows = Array.prototype.slice.call(panel.querySelectorAll('a.title,a.row,.seg button[aria-checked="true"]'));
       var i = rows.indexOf(root.activeElement);
       if (i < 0) return;
       e.preventDefault();
