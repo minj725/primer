@@ -3,20 +3,29 @@ import { Banner } from '@astryxdesign/core/Banner';
 import { Theme } from '@astryxdesign/core/theme';
 import { usePrimerTheme } from './utils/primerTheme';
 import { neutralTheme } from '@astryxdesign/theme-neutral/built';
-import { AdminModal } from './components/AdminModal';
+import { AdminModal, type AdminTab } from './components/AdminModal';
+import { findDuplicateClusters } from './utils/duplicates';
 import { EditRecordingModal } from './components/EditRecordingModal';
 import { Header } from './components/Header';
 import { RecordingList } from './components/RecordingList';
 import { SubjectWeekNav, type WeekOption } from './components/SubjectWeekNav';
 import { UploadModal } from './components/UploadModal';
-import { APP_NAME, APP_SUBTITLE, BUILD_TAG } from './config/app';
+import { GroupJoinModal } from './components/GroupJoinModal';
+import { ProfileModal } from './components/ProfileModal';
+import { APP_NAME, APP_SUBTITLE, BUILD_TAG, GROUPS, NO_LINK_MODE } from './config/app';
 import {
   addRecordingAsync,
   addRecordingsBatchAsync,
   addSubjectAsync,
   adminListActivityLogsAsync,
   adminRevertActivityAsync,
+  adminSetVisibilityAsync,
   adminUpdateRecordingAsync,
+  getSavedDevice,
+  joinGroupAsync,
+  refreshDeviceAsync,
+  setUsernameAsync,
+  type NewRecordingInput,
   checkSavedAdminPinAsync,
   clearSavedAdminPin,
   getSavedAdminPin,
@@ -33,7 +42,31 @@ import {
   verifyAdminPinAsync,
   type AdminRecordingPatch,
 } from './store/recordingStore';
-import type { AppSettings, Recording, Subject } from './types/recording';
+import type { AppSettings, DeviceInfo, Recording, Subject } from './types/recording';
+
+/** 주소의 ?key=그룹 id (없거나 모르는 그룹이면 null, 모르는 그룹이면 invalid) */
+function readGroupKeyFromUrl(): { groupId: string | null; invalid: boolean } {
+  try {
+    const raw = new URLSearchParams(window.location.search).get('key');
+    if (!raw) return { groupId: null, invalid: false };
+    const id = raw.trim().toLowerCase();
+    return GROUPS[id] ? { groupId: id, invalid: false } : { groupId: null, invalid: true };
+  } catch {
+    return { groupId: null, invalid: false };
+  }
+}
+
+/** 이름을 정한 뒤 주소에서 ?key= 를 뗀다. 이름을 정하기 전에는 그대로 둔다(다른 브라우저로 옮겨도 따라가게) */
+function removeKeyFromUrl(): void {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    params.delete('key');
+    const q = params.toString();
+    window.history.replaceState({}, '', `${window.location.pathname}${q ? `?${q}` : ''}${window.location.hash}`);
+  } catch {
+    // ignore
+  }
+}
 import { parseBookmarkletQuery, type BookmarkletImportData } from './utils/bookmarklet';
 import { matchesHangulQuery } from './utils/hangulSearch';
 import { extractPrimaryWeekNumber, getWeekDisplayLabel } from './utils/ranking';
@@ -76,9 +109,24 @@ export function App() {
   const [syncNotice, setSyncNotice] = useState(false);
   const [tabHidden, setTabHidden] = useState(false);
 
+  // 그룹 링크와 username
+  const [device, setDevice] = useState<DeviceInfo | null>(() => getSavedDevice());
+  const [urlGroup] = useState(() => readGroupKeyFromUrl());
+  const [joinOpen, setJoinOpen] = useState(
+    () => Boolean(urlGroup.groupId) && getSavedDevice()?.groupId !== urlGroup.groupId,
+  );
+  const [joinBusy, setJoinBusy] = useState(false);
+  const [joinError, setJoinError] = useState('');
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [adminInitialTab, setAdminInitialTab] = useState<AdminTab | undefined>(undefined);
+  const [noGroupNotice, setNoGroupNotice] = useState(false);
+
+  const adminPinRef = useRef<string | null>(adminPin);
+  adminPinRef.current = adminPin;
+
   const reloadFromStore = useCallback(async () => {
     try {
-      const snap = await loadAllData();
+      const snap = await loadAllData(adminPinRef.current);
       setSubjects(snap.subjects);
       setRecordings(snap.recordings);
       setLikeCounts(snap.likeCounts);
@@ -100,7 +148,49 @@ export function App() {
 
   useEffect(() => {
     void reloadFromStore();
-  }, [reloadFromStore]);
+  }, [reloadFromStore, adminPin, device?.groupId]);
+
+  // 이미 같은 그룹 기기면 주소의 ?key= 만 떼고, 저장된 기기 키가 서버에 있는지 확인
+  useEffect(() => {
+    if (urlGroup.groupId && getSavedDevice()?.groupId === urlGroup.groupId) removeKeyFromUrl();
+    void refreshDeviceAsync().then((d) => setDevice(d));
+  }, [urlGroup.groupId]);
+
+  const handleJoin = async (username: string) => {
+    if (!urlGroup.groupId) return;
+    setJoinBusy(true);
+    setJoinError('');
+    try {
+      const res = await joinGroupAsync(urlGroup.groupId, GROUPS[urlGroup.groupId], username);
+      if (!res.ok) {
+        setJoinError(res.error);
+        return;
+      }
+      setDevice(res.device);
+      setJoinOpen(false);
+      removeKeyFromUrl();
+    } catch {
+      setJoinError('들어가지 못했어요. 잠시 후 다시 시도해 주세요.');
+    } finally {
+      setJoinBusy(false);
+    }
+  };
+
+  const handleRename = async (name: string) => {
+    const next = await setUsernameAsync(name);
+    if (next) setDevice(next);
+    return Boolean(next);
+  };
+
+  const handleOpenUpload = () => {
+    if (!device && !adminPin) {
+      setNoGroupNotice(true);
+      return;
+    }
+    setUploadOpen(true);
+  };
+  const handleOpenUploadRef = useRef(handleOpenUpload);
+  handleOpenUploadRef.current = handleOpenUpload;
 
   // 올리기 창을 열 때마다 최신 목록을 다시 받아 온다.
   // 페이지를 열어 둔 사이 다른 사람이 올린 녹음을 모른 채 또 올리는 일을 막기 위함.
@@ -162,7 +252,7 @@ export function App() {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        setUploadOpen(true);
+        handleOpenUploadRef.current();
       }
       if (e.key === 'Escape') {
         setUploadOpen(false);
@@ -183,6 +273,10 @@ export function App() {
   }, []);
 
   const isAdmin = Boolean(adminPin);
+  const dupClusterCount = useMemo(
+    () => (isAdmin ? findDuplicateClusters(recordings).length : 0),
+    [isAdmin, recordings],
+  );
 
   const hiddenCount = useMemo(
     () => recordings.filter((r) => r.hidden).length,
@@ -263,8 +357,8 @@ export function App() {
     }
   };
 
-  const handleAddSingle = async (input: Omit<Recording, 'id' | 'createdAt'>) => {
-    const res = await addRecordingAsync(input, { asAdmin: Boolean(adminPin) });
+  const handleAddSingle = async (input: NewRecordingInput) => {
+    const res = await addRecordingAsync(input, { asAdmin: Boolean(adminPin), adminPin });
     if (res.ok) {
       await reloadFromStore();
       setSelectedSubjectId(res.recording.subject);
@@ -283,8 +377,8 @@ export function App() {
     return res;
   };
 
-  const handleAddBatch = async (inputs: Omit<Recording, 'id' | 'createdAt'>[]) => {
-    const res = await addRecordingsBatchAsync(inputs, { asAdmin: Boolean(adminPin) });
+  const handleAddBatch = async (inputs: NewRecordingInput[]) => {
+    const res = await addRecordingsBatchAsync(inputs, { asAdmin: Boolean(adminPin), adminPin });
     await reloadFromStore();
     if (res.added.length > 0) {
       setSelectedSubjectId(res.added[0].subject);
@@ -319,6 +413,13 @@ export function App() {
       setSelectedWeekLabel(getWeekDisplayLabel(res.recording));
     }
     return res;
+  };
+
+  const handleSetVisibility = async (recordingId: string, visibility: string) => {
+    if (!adminPin) return false;
+    const ok = await adminSetVisibilityAsync(adminPin, recordingId, visibility);
+    if (ok) await reloadFromStore();
+    return ok;
   };
 
   const handleAdminToggleHideCard = async (rec: Recording) => {
@@ -360,11 +461,59 @@ export function App() {
       <div className={`rec-app-shell ${tabHidden ? 'rec-paused-animations' : ''}`}>
         <Header
           isAdmin={isAdmin}
-          onOpenUpload={() => setUploadOpen(true)}
-          onOpenAdmin={() => setAdminOpen(true)}
+          username={device?.username ?? null}
+          onOpenUpload={handleOpenUpload}
+          onOpenAdmin={() => (device && !isAdmin ? setProfileOpen(true) : setAdminOpen(true))}
         />
 
         <main className="rec-main">
+          {urlGroup.invalid && !device && (
+            <Banner
+              status="warning"
+              title="링크가 맞지 않아요. 단톡방의 CloverDrive 링크를 다시 눌러 주세요"
+              collapsible={false}
+            />
+          )}
+
+          {!device && !isAdmin && NO_LINK_MODE === 'global-only' && !joinOpen && (
+            <Banner
+              status="info"
+              title="지금은 서민재 녹음만 보여요"
+              description="단톡방에서 받은 CloverDrive 링크로 들어오면 우리 그룹 녹음도 보고 올릴 수 있어요."
+              collapsible={false}
+            />
+          )}
+
+          {isAdmin && dupClusterCount > 0 && (
+            <Banner
+              status="warning"
+              title={`같은 녹음으로 의심되는 묶음이 ${dupClusterCount}개 있어요`}
+              description="관리자 > 중복 의심에서 확인하고 숨길 수 있어요."
+              collapsible={false}
+              endContent={
+                <button
+                  type="button"
+                  className="rec-pill"
+                  onClick={() => {
+                    setAdminInitialTab('dups');
+                    setAdminOpen(true);
+                  }}
+                >
+                  확인하기
+                </button>
+              }
+            />
+          )}
+
+          {noGroupNotice && (
+            <Banner
+              status="warning"
+              title="녹음은 단톡방의 CloverDrive 링크로 들어온 기기에서 올릴 수 있어요"
+              isDismissable
+              onDismiss={() => setNoGroupNotice(false)}
+              collapsible={false}
+            />
+          )}
           {cloudError && (
             <Banner status="error" title={cloudError} collapsible={false} />
           )}
@@ -408,7 +557,7 @@ export function App() {
                 likeCounts={likeCounts}
                 likedIds={likedIds}
                 onToggleLike={handleToggleLike}
-                onOpenUpload={() => setUploadOpen(true)}
+                onOpenUpload={handleOpenUpload}
                 isAdmin={isAdmin}
                 onAdminEdit={(rec) => setEditingRecording(rec)}
                 onAdminToggleHide={(rec) => void handleAdminToggleHideCard(rec)}
@@ -431,6 +580,7 @@ export function App() {
           onOpenChange={setUploadOpen}
           subjects={subjects}
           defaultSubjectId={selectedSubjectId}
+          device={device}
           semesterStartDate={settings.semesterStartDate}
           existingRecordings={recordings}
           incomingBookmarklet={incomingBookmarklet}
@@ -442,11 +592,59 @@ export function App() {
           onAddBatch={handleAddBatch}
         />
 
+        {urlGroup.groupId && (
+          <GroupJoinModal
+            isOpen={joinOpen}
+            groupName={GROUPS[urlGroup.groupId]}
+            defaultName={device?.username ?? ''}
+            currentGroupName={device?.groupName ?? null}
+            busy={joinBusy}
+            error={joinError}
+            onSubmit={(name) => void handleJoin(name)}
+          />
+        )}
+
+        {device && (
+          <ProfileModal
+            isOpen={profileOpen}
+            onOpenChange={setProfileOpen}
+            device={device}
+            onRename={handleRename}
+            onOpenAdmin={() => setAdminOpen(true)}
+          />
+        )}
+
+        {NO_LINK_MODE === 'block' && !device && !isAdmin && !joinOpen && !adminOpen && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            style={{
+              position: 'fixed',
+              inset: 0,
+              zIndex: 50,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: 24,
+              background: 'var(--rec-bg, #F7F5F2)',
+            }}
+          >
+            <div className="rec-card" style={{ maxWidth: 360, textAlign: 'center' }}>
+              <p style={{ fontWeight: 700, margin: '0 0 8px' }}>개발자에게 링크를 요청하세요</p>
+              <p style={{ margin: '0 0 12px' }}>CloverDrive는 단톡방에서 받은 링크로만 들어올 수 있어요.</p>
+              <button type="button" className="rec-pill" onClick={() => setAdminOpen(true)}>
+                관리자
+              </button>
+            </div>
+          </div>
+        )}
+
         <EditRecordingModal
           recording={editingRecording}
           subjects={subjects}
           onClose={() => setEditingRecording(null)}
           onSave={handleAdminUpdateRecording}
+          onSetVisibility={handleSetVisibility}
         />
 
         <AdminModal
@@ -460,6 +658,10 @@ export function App() {
           onAdminLogout={handleAdminLogout}
           onLoadLogs={adminListActivityLogsAsync}
           onRevertLog={handleRevertLog}
+          recordings={recordings}
+          subjects={subjects}
+          onHideRecording={handleAdminToggleHideCard}
+          initialTab={adminInitialTab}
           onAddSubject={handleAddSubject}
           onUpdateSettings={handleUpdateSettings}
           onResetDemo={handleResetDemo}
