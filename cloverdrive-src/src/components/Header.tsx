@@ -17,7 +17,10 @@ export function Header({ isAdmin, username, onOpenUpload, onOpenAdmin }: HeaderP
       <div className="rec-container rec-header-inner">
         <div className="rec-brand">
           <div className="rec-brand-row">
-            <img className="rec-brand-mark" src={primerLogo} alt="" width={30} height={30} />
+            {/* Primer 로고를 누르면 Primer 첫 화면(서비스 고르기)으로 간다. 누르는 자리는 로고보다 넓다(::before) */}
+            <a className="rec-brand-home" href="/primer/" aria-label="Primer 첫 화면으로" title="Primer 첫 화면">
+              <img className="rec-brand-mark" src={primerLogo} alt="" width={30} height={30} />
+            </a>
             <Heading level={3} accessibilityLevel={1} weight="bold">
               {APP_NAME}
             </Heading>

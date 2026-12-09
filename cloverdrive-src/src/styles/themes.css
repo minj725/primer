@@ -811,3 +811,10 @@ html[data-design="primer-crimson"] .rec-brand-row .astryx-heading {
 .rec-paused-animations * {
   animation-play-state: paused !important;
 }
+
+/* Primer 로고 -> 첫 화면 링크(261209). 누르는 자리를 로고보다 넓게 */
+.rec-brand-home{position:relative;display:block;flex-shrink:0;align-self:center;-webkit-tap-highlight-color:transparent}
+.rec-brand-home::before{content:"";position:absolute;inset:-10px -6px -10px -10px;border-radius:12px}
+.rec-brand-home:hover .rec-brand-mark{opacity:.8}
+.rec-brand-home:focus-visible{outline:none}
+.rec-brand-home:focus-visible .rec-brand-mark{outline:2px solid var(--primer-accent,#8b0029);outline-offset:2px}
