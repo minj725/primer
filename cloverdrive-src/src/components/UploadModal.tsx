@@ -384,6 +384,10 @@ export function UploadModal({
       setView('main');
       setDirectError('');
       setKakaoError('');
+      // 취소하면 카톡 파일에서 고른 내용도 비운다. 다시 열면 빈 상태
+      setCandidates([]);
+      setSelectedIds(new Set());
+      setKakaoFileName('');
     }
     onOpenChange(open);
   };
@@ -1195,12 +1199,14 @@ export function UploadModal({
                   style={{ display: 'none' }}
                   onChange={handleFileChange}
                 />
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  label="샘플 카톡 파일로 체험하기"
-                  onClick={() => processKakaoContent(SAMPLE_KAKAO_TXT, '샘플_대화.csv')}
-                />
+                {adminPin && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    label="샘플 카톡 파일로 체험하기"
+                    onClick={() => processKakaoContent(SAMPLE_KAKAO_TXT, '샘플_대화.csv')}
+                  />
+                )}
                 {kakaoFileName && (
                   <Text type="supporting" size="sm">
                     {kakaoFileName}

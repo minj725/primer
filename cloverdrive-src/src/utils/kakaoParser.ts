@@ -148,6 +148,17 @@ export function computeWeekFromDate(lectureDate: string, semesterStartDate: stri
   return Math.floor(diffDays / 7) + 1;
 }
 
+/** 글에 과목 이름이나 줄임말이 들어 있는지 */
+function hasSubjectKeyword(text: string, subjects: Subject[]): boolean {
+  const t = text.replace(/\s+/g, '').toLowerCase();
+  return subjects.some((s) =>
+    [s.name, ...(s.aliases ?? [])].some((k) => {
+      const kk = k.replace(/\s+/g, '').toLowerCase();
+      return kk.length > 0 && t.includes(kk);
+    }),
+  );
+}
+
 export function inferSubjectAndWeek(
   lectureDate: string,
   minuteOfDay: number,
@@ -482,18 +493,43 @@ export function parseKakaoFile(
 
       const note = extractNoteMemo(msg.text, partPrefix);
 
+      // 한 메시지에 링크가 여럿이고 링크 바로 앞 글에 과목 이름이 있으면(정리 목록) 그 글로 과목, 날짜, 주차를 따로 정한다
+      let own = { subjectId, week, weekLabel, lectureDate, professor, durationMin, tags };
+      if (urlMatches.length > 1) {
+        const matchStart = match.index ?? 0;
+        const prevEnd = linkIdx > 0 ? (urlMatches[linkIdx - 1].index ?? 0) + urlMatches[linkIdx - 1][0].length : 0;
+        const seg = msg.text.slice(prevEnd, matchStart).trim();
+        if (seg && hasSubjectKeyword(seg, subjects)) {
+          const segDate = extractLectureDateFromBody(seg, msg.dateStr);
+          const inf = inferSubjectAndWeek(segDate, msg.minuteOfDay, seg, subjects, semesterStartDate);
+          const segTags: RecordingTag[] = [];
+          if (/전체|풀녹음|처음부터/.test(seg)) segTags.push('full');
+          else if (/일부|중간|끊김|늦게|부터|까지/.test(seg)) segTags.push('partial');
+          if (/음질/.test(seg)) segTags.push('good-audio');
+          own = {
+            subjectId: inf.subjectId,
+            week: inf.week,
+            weekLabel: inf.weekLabel,
+            lectureDate: segDate,
+            professor: extractProfessor(seg) || professor,
+            durationMin: extractDurationMin(seg) ?? durationMin,
+            tags: segTags,
+          };
+        }
+      }
+
       candidates.push({
         tempId: `kakao-${msgIdx}-${linkIdx}-${Math.random().toString(36).slice(2, 7)}`,
         url: normalized,
-        subject: subjectId,
-        week,
-        weekLabel,
-        lectureDate,
-        professor,
+        subject: own.subjectId,
+        week: own.week,
+        weekLabel: own.weekLabel,
+        lectureDate: own.lectureDate,
+        professor: own.professor,
         recorder,
-        durationMin,
+        durationMin: own.durationMin,
         note,
-        tags: [...tags],
+        tags: [...own.tags],
         rawSnippet: msg.text.replace(/\n+/g, ' ').slice(0, 140),
         isDuplicate,
       });
