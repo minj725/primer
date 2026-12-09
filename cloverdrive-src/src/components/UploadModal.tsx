@@ -384,6 +384,10 @@ export function UploadModal({
       setView('main');
       setDirectError('');
       setKakaoError('');
+      // 취소하면 카톡 파일에서 고른 내용도 비운다. 다시 열면 빈 상태
+      setCandidates([]);
+      setSelectedIds(new Set());
+      setKakaoFileName('');
     }
     onOpenChange(open);
   };
