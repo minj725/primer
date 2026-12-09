@@ -82,7 +82,7 @@ begin
   if v_user is null then
     raise exception 'USERNAME_REQUIRED';
   end if;
-  v_key := encode(gen_random_bytes(18), 'hex');
+  v_key := replace(gen_random_uuid()::text, '-', '') || substr(replace(gen_random_uuid()::text, '-', ''), 1, 4);
   insert into public.devices (device_key, group_id, username)
   values (v_key, lower(trim(p_group_id)), v_user);
   return query select v_key, lower(trim(p_group_id)), v_name, v_user;
