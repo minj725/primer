@@ -1,0 +1,19 @@
+# 공개 저장소에 올리면 안 되는 것 (맥에는 남아 있어도 git이 무시해요)
+.env
+.env.*
+!.env.example
+*.xlsx
+*.xls
+*.csv
+primer_supabase.json
+.dev.vars
+.secrets
+
+# 빌드 중간 산출물과 개인 백업
+node_modules/
+cloverdrive-src/dist/
+meonjakgi-src/out/
+__pycache__/
+_backup*/
+_백업*/
+.DS_Store
