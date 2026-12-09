@@ -1,3 +1,4 @@
+import { gcOnce } from '../utils/gc';
 import { useEffect, useRef, useState } from 'react';
 import { Badge } from '@astryxdesign/core/Badge';
 import { GROUPS } from '../config/app';
@@ -159,6 +160,7 @@ export function RecordingCard({
             href={recording.url}
             onClick={(e) => {
               e.preventDefault();
+              gcOnce('cd-open-clova');
               window.open(recording.url, '_blank', 'noopener,noreferrer');
             }}
           />
