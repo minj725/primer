@@ -5,11 +5,13 @@ import primerLogo from '../../favicon.png';
 
 interface HeaderProps {
   isAdmin: boolean;
+  /** 그룹 링크로 들어온 기기의 이름. 관리자 단추 자리에 보인다 */
+  username: string | null;
   onOpenUpload: () => void;
   onOpenAdmin: () => void;
 }
 
-export function Header({ isAdmin, onOpenUpload, onOpenAdmin }: HeaderProps) {
+export function Header({ isAdmin, username, onOpenUpload, onOpenAdmin }: HeaderProps) {
   return (
     <header className="rec-header">
       <div className="rec-container rec-header-inner">
@@ -34,7 +36,7 @@ export function Header({ isAdmin, onOpenUpload, onOpenAdmin }: HeaderProps) {
           <Button
             variant="secondary"
             size="sm"
-            label={isAdmin ? '관리자 중' : '관리자'}
+            label={isAdmin ? '관리자 ON' : username || '관리자'}
             onClick={onOpenAdmin}
           />
         </div>

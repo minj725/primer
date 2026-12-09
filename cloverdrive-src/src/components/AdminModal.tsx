@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Badge } from '@astryxdesign/core/Badge';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
@@ -17,6 +17,8 @@ import type {
   SubjectCategory,
 } from '../types/recording';
 import { canRevertLog } from '../store/recordingStore';
+import type { Recording } from '../types/recording';
+import { findDuplicateClusters, formatKstShort } from '../utils/duplicates';
 
 interface AdminModalProps {
   isOpen: boolean;
@@ -29,6 +31,12 @@ interface AdminModalProps {
   onAdminLogout: () => void;
   onLoadLogs: (pin: string) => Promise<ActivityLog[]>;
   onRevertLog: (pin: string, logId: string) => Promise<RevertResult>;
+  /** 관리자에게 보이는 녹음 전부 (중복 의심 찾기용) */
+  recordings: Recording[];
+  subjects: Subject[];
+  onHideRecording: (rec: Recording) => Promise<void>;
+  /** 창을 열 때 처음 보일 탭 */
+  initialTab?: AdminTab;
   onAddSubject: (pin: string, subject: Omit<Subject, 'id'>) => Promise<boolean>;
   onUpdateSettings: (
     pin: string,
@@ -80,6 +88,7 @@ const REVERT_ERROR_TEXT: Record<RevertResult, string> = {
 };
 
 type LogFilter = 'all' | 'admin' | 'create';
+export type AdminTab = 'logs' | 'dups' | 'subjects' | 'settings';
 
 const SOURCE_LABELS: Record<string, string> = {
   bookmarklet: '북마클릿',
@@ -116,6 +125,10 @@ export function AdminModal({
   onAdminLogout,
   onLoadLogs,
   onRevertLog,
+  recordings,
+  subjects,
+  onHideRecording,
+  initialTab,
   onAddSubject,
   onUpdateSettings,
   onResetDemo,
@@ -124,7 +137,13 @@ export function AdminModal({
   const [pinError, setPinError] = useState('');
   const [verifying, setVerifying] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [tab, setTab] = useState<'logs' | 'subjects' | 'settings'>('logs');
+  const [tab, setTab] = useState<AdminTab>('logs');
+  const [hidingId, setHidingId] = useState<string | null>(null);
+  const dupClusters = useMemo(() => findDuplicateClusters(recordings), [recordings]);
+
+  useEffect(() => {
+    if (isOpen && initialTab) setTab(initialTab);
+  }, [isOpen, initialTab]);
 
   // Activity logs
   const [logs, setLogs] = useState<ActivityLog[]>([]);
@@ -389,12 +408,16 @@ export function AdminModal({
                 size="sm"
                 value={tab}
                 onChange={(val) => {
-                  if (val === 'logs' || val === 'subjects' || val === 'settings') {
+                  if (val === 'logs' || val === 'dups' || val === 'subjects' || val === 'settings') {
                     setTab(val);
                   }
                 }}
               >
                 <SegmentedControlItem value="logs" label="활동 로그" />
+                <SegmentedControlItem
+                  value="dups"
+                  label={dupClusters.length > 0 ? `중복 의심 ${dupClusters.length}` : '중복 의심'}
+                />
                 <SegmentedControlItem value="subjects" label="과목 추가" />
                 <SegmentedControlItem value="settings" label="설정" />
               </SegmentedControl>
@@ -538,6 +561,60 @@ export function AdminModal({
                       })}
                     </div>
                   )}
+                </VStack>
+              )}
+
+              {tab === 'dups' && (
+                <VStack gap={3}>
+                  <Banner
+                    status={dupClusters.length > 0 ? 'warning' : 'success'}
+                    title={
+                      dupClusters.length > 0
+                        ? `같은 녹음으로 의심되는 묶음이 ${dupClusters.length}개 있어요`
+                        : '중복으로 의심되는 녹음이 없어요'
+                    }
+                    description="과목과 수업 날짜가 같으면서 녹음자 이름이 같거나 녹음 길이가 3분 안으로 비슷한 녹음끼리 묶었어요. 남길 것 하나만 두고 나머지를 숨겨 주세요. 숨긴 녹음은 카드 메뉴나 활동 로그에서 다시 보이게 할 수 있어요."
+                    collapsible={false}
+                  />
+                  {dupClusters.map((cl) => (
+                    <div key={cl.key} className="rec-log-row">
+                      <div className="rec-badge-row">
+                        <Badge
+                          variant={cl.sameRecorder ? 'warning' : 'neutral'}
+                          label={cl.sameRecorder ? '녹음자 같음' : '길이 비슷'}
+                        />
+                        <Text type="label" size="sm" weight="semibold">
+                          {subjects.find((sj) => sj.id === cl.subject)?.name ?? cl.subject} {cl.lectureDate}
+                        </Text>
+                      </div>
+                      {cl.recordings.map((rec) => (
+                        <HStack key={rec.id} gap={2} justify="between" align="center">
+                          <Text type="supporting" size="sm" wordBreak="break-all">
+                            {rec.recorder}
+                            {rec.durationMin ? ` ${rec.durationMin}분` : ''}
+                            {rec.addedBy === 'admin' ? ' (관리자 등록)' : ''}, {formatKstShort(rec.createdAt)} 등록,{' '}
+                            <a href={rec.url} target="_blank" rel="noreferrer">
+                              {rec.url.split('/').pop()}
+                            </a>
+                          </Text>
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            label="숨기기"
+                            isLoading={hidingId === rec.id}
+                            onClick={async () => {
+                              setHidingId(rec.id);
+                              try {
+                                await onHideRecording(rec);
+                              } finally {
+                                setHidingId(null);
+                              }
+                            }}
+                          />
+                        </HStack>
+                      ))}
+                    </div>
+                  ))}
                 </VStack>
               )}
 

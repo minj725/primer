@@ -9,6 +9,12 @@ import { VStack } from '@astryxdesign/core/VStack';
 import type { AdminRecordingPatch } from '../store/recordingStore';
 import { TAG_LABELS, type Recording, type RecordingTag, type Subject } from '../types/recording';
 import { extractPrimaryWeekNumber, getWeekDisplayLabel } from '../utils/ranking';
+import { GROUPS } from '../config/app';
+
+function currentVisibility(rec: Recording): string {
+  if (rec.isGlobal) return 'global';
+  return rec.groupId ?? 'orche';
+}
 
 interface EditRecordingModalProps {
   recording: Recording | null;
@@ -18,6 +24,7 @@ interface EditRecordingModalProps {
     recordingId: string,
     patch: AdminRecordingPatch,
   ) => Promise<{ ok: true; recording: Recording } | { ok: false; error: string }>;
+  onSetVisibility: (recordingId: string, visibility: string) => Promise<boolean>;
 }
 
 const ALL_TAGS: RecordingTag[] = ['full', 'partial', 'good-audio'];
@@ -27,7 +34,9 @@ export function EditRecordingModal({
   subjects,
   onClose,
   onSave,
+  onSetVisibility,
 }: EditRecordingModalProps) {
+  const [visibility, setVisibility] = useState('global');
   const [subjectId, setSubjectId] = useState('');
   const [weekLabel, setWeekLabel] = useState('1주차');
   const [lectureDate, setLectureDate] = useState('');
@@ -49,6 +58,7 @@ export function EditRecordingModal({
     setDurationStr(recording.durationMin ? String(recording.durationMin) : '');
     setTags(recording.tags);
     setNote(recording.note ?? '');
+    setVisibility(currentVisibility(recording));
     setErrorMsg('');
   }, [recording]);
 
@@ -82,6 +92,13 @@ export function EditRecordingModal({
       if (!res.ok) {
         setErrorMsg(res.error);
         return;
+      }
+      if (visibility !== currentVisibility(recording)) {
+        const ok = await onSetVisibility(recording.id, visibility);
+        if (!ok) {
+          setErrorMsg('정보는 저장했지만 공개 범위를 바꾸지 못했어요.');
+          return;
+        }
       }
       onClose();
     } catch {
@@ -165,6 +182,25 @@ export function EditRecordingModal({
             )}
 
             <div className="rec-form-grid">
+              <div className="rec-field">
+                <label className="rec-field-label" htmlFor="edit-visibility">
+                  공개 범위
+                </label>
+                <select
+                  id="edit-visibility"
+                  className="rec-native-select"
+                  value={visibility}
+                  onChange={(e) => setVisibility(e.target.value)}
+                >
+                  <option value="global">모두에게 공개</option>
+                  {Object.entries(GROUPS).map(([gid, name]) => (
+                    <option key={gid} value={gid}>
+                      {name} 그룹에만
+                    </option>
+                  ))}
+                </select>
+              </div>
+
               <div className="rec-field">
                 <label className="rec-field-label" htmlFor="edit-subj">
                   과목
