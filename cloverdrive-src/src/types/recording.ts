@@ -19,8 +19,23 @@ export interface Recording {
   hidden?: boolean;
   /** 'admin'이면 관리자 모드에서 올린 녹음 */
   addedBy?: RecordingAddedBy;
+  /** 올린 그룹 (orche, beomsa) */
+  groupId?: string | null;
+  /** 모두에게 공개 (서민재 녹음) */
+  isGlobal?: boolean;
   createdAt: string;
 }
+
+/** 그룹 링크로 들어온 이 기기 */
+export interface DeviceInfo {
+  key: string;
+  groupId: string;
+  groupName: string;
+  username: string;
+}
+
+/** 관리자가 올릴 때 공개 범위: 'global' 또는 그룹 id */
+export type RecordingVisibility = string;
 
 export type RecordingAddedBy = 'user' | 'admin';
 

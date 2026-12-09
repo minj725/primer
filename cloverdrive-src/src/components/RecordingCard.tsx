@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Badge } from '@astryxdesign/core/Badge';
+import { GROUPS } from '../config/app';
 import { Button } from '@astryxdesign/core/Button';
 import { TAG_LABELS, type Recording } from '../types/recording';
 import { getWeekDisplayLabel, type RankedRecording } from '../utils/ranking';
@@ -62,6 +63,12 @@ export function RecordingCard({
           ))}
           {isOvertimeSuspected && <Badge variant="warning" label="시간 초과" />}
           {recording.hidden && <Badge variant="error" label="숨김 상태" />}
+          {isAdmin && (
+            <Badge
+              variant="neutral"
+              label={(recording.isGlobal ?? ['서민재', '민재'].includes(recording.recorder.replace(/\s+/g, ''))) ? '모두에게' : `${GROUPS[recording.groupId ?? 'orche'] ?? recording.groupId}만`}
+            />
+          )}
         </div>
 
         <div className="rec-card-top-right">
