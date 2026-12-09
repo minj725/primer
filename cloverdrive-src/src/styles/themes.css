@@ -138,7 +138,7 @@ body {
 
 .rec-container {
   width: 100%;
-  max-width: 1068px;
+  max-width: 860px;
   margin: 0 auto;
   padding: 12px 24px;
 }
@@ -233,7 +233,7 @@ html[data-design="primer-crimson"] .rec-brand-row .astryx-heading {
 
 .rec-main {
   width: 100%;
-  max-width: 1068px;
+  max-width: 860px;
   margin: 0 auto;
   padding: 20px 24px;
   display: flex;
@@ -244,7 +244,7 @@ html[data-design="primer-crimson"] .rec-brand-row .astryx-heading {
 .rec-workspace-grid {
   justify-content: center;
   display: grid;
-  grid-template-columns: 320px minmax(0, 680px);
+  grid-template-columns: 320px minmax(0, 1fr);
   gap: 20px;
   align-items: start;
 }
@@ -742,7 +742,7 @@ html[data-design="primer-crimson"] .rec-brand-row .astryx-heading {
 }
 
 .rec-footer {
-  max-width: 1068px;
+  max-width: 860px;
   margin: 0 auto;
   padding: 12px 24px 32px;
   font-size: 12px;
