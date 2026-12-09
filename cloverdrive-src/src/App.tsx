@@ -1,3 +1,4 @@
+import { gcOnce, gcOnceSoon } from './utils/gc';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Theme } from '@astryxdesign/core/theme';
@@ -168,6 +169,7 @@ export function App() {
       }
       setDevice(res.device);
       setJoinOpen(false);
+      gcOnce(`cd-join-${res.device.groupId}`);
       removeKeyFromUrl();
     } catch {
       setJoinError('들어가지 못했어요. 잠시 후 다시 시도해 주세요.');
@@ -188,6 +190,7 @@ export function App() {
       return;
     }
     setUploadOpen(true);
+    gcOnce('cd-upload-open');
   };
   const handleOpenUploadRef = useRef(handleOpenUpload);
   handleOpenUploadRef.current = handleOpenUpload;
@@ -273,6 +276,10 @@ export function App() {
   }, []);
 
   const isAdmin = Boolean(adminPin);
+  useEffect(() => {
+    if (!getSavedDevice() && !urlGroup.groupId && !adminPin) gcOnceSoon('cd-nolink');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const dupClusterCount = useMemo(
     () => (isAdmin ? findDuplicateClusters(recordings).length : 0),
     [isAdmin, recordings],
@@ -333,12 +340,14 @@ export function App() {
   }, [subjectRecordings, selectedWeekLabel, searchQuery]);
 
   const handleSelectSubject = (id: string) => {
+    gcOnce('cd-subject');
     setSelectedSubjectId(id);
     setSelectedWeekLabel('ALL');
   };
 
   const handleToggleLike = async (recordingId: string) => {
     const currentlyLiked = likedIds.has(recordingId);
+    if (!currentlyLiked) gcOnce('cd-like');
     setLikedIds((prev) => {
       const next = new Set(prev);
       if (currentlyLiked) next.delete(recordingId);
@@ -360,6 +369,7 @@ export function App() {
   const handleAddSingle = async (input: NewRecordingInput) => {
     const res = await addRecordingAsync(input, { asAdmin: Boolean(adminPin), adminPin });
     if (res.ok) {
+      gcOnce('cd-upload-done');
       await reloadFromStore();
       setSelectedSubjectId(res.recording.subject);
       setSelectedWeekLabel(getWeekDisplayLabel(res.recording));
@@ -381,6 +391,7 @@ export function App() {
     const res = await addRecordingsBatchAsync(inputs, { asAdmin: Boolean(adminPin), adminPin });
     await reloadFromStore();
     if (res.added.length > 0) {
+      gcOnce('cd-upload-done');
       setSelectedSubjectId(res.added[0].subject);
       setSelectedWeekLabel('ALL');
     }
@@ -536,9 +547,15 @@ export function App() {
               onSelectSubject={handleSelectSubject}
               weekOptions={weekOptions}
               selectedWeekLabel={selectedWeekLabel}
-              onSelectWeek={setSelectedWeekLabel}
+              onSelectWeek={(w) => {
+                gcOnce('cd-week');
+                setSelectedWeekLabel(w);
+              }}
               searchQuery={searchQuery}
-              onSearchChange={setSearchQuery}
+              onSearchChange={(q) => {
+                if (q.trim().length >= 2) gcOnce('cd-search');
+                setSearchQuery(q);
+              }}
               isAdmin={isAdmin}
               showHidden={showHidden}
               hiddenCount={hiddenCount}

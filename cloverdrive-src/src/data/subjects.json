@@ -3,9 +3,16 @@
     "id": "med-research-3",
     "name": "의과학연구기초III",
     "category": "전공필수",
-    "aliases": ["의과연", "의과학연구기초"],
+    "aliases": [
+      "의과연",
+      "의과학연구기초"
+    ],
     "slots": [
-      { "weekday": 1, "start": "15:00", "end": "17:45" }
+      {
+        "weekday": 1,
+        "start": "15:00",
+        "end": "17:45"
+      }
     ],
     "typicalDurationMin": 90
   },
@@ -13,9 +20,16 @@
     "id": "fusion-med",
     "name": "융합의과학",
     "category": "전공선택",
-    "aliases": ["융의공", "융합의공학"],
+    "aliases": [
+      "융의공",
+      "융합의공학"
+    ],
     "slots": [
-      { "weekday": 2, "start": "13:30", "end": "16:15" }
+      {
+        "weekday": 2,
+        "start": "13:30",
+        "end": "16:15"
+      }
     ],
     "typicalDurationMin": 120
   },
@@ -23,9 +37,16 @@
     "id": "med-genetics",
     "name": "의학유전학",
     "category": "전공필수",
-    "aliases": ["의유", "유전학"],
+    "aliases": [
+      "의유",
+      "유전학"
+    ],
     "slots": [
-      { "weekday": 3, "start": "09:00", "end": "11:45" }
+      {
+        "weekday": 3,
+        "start": "09:00",
+        "end": "11:45"
+      }
     ],
     "typicalDurationMin": 150
   },
@@ -33,9 +54,16 @@
     "id": "social-brain",
     "name": "사회적뇌와인간행동",
     "category": "전공필수",
-    "aliases": ["사뇌인", "사놔인"],
+    "aliases": [
+      "사뇌인",
+      "사놔인"
+    ],
     "slots": [
-      { "weekday": 3, "start": "13:30", "end": "16:15" }
+      {
+        "weekday": 3,
+        "start": "13:30",
+        "end": "16:15"
+      }
     ],
     "typicalDurationMin": 150
   },
@@ -43,9 +71,15 @@
     "id": "biochem",
     "name": "생화학",
     "category": "전공필수",
-    "aliases": ["생화"],
+    "aliases": [
+      "생화"
+    ],
     "slots": [
-      { "weekday": 5, "start": "09:00", "end": "11:45" }
+      {
+        "weekday": 5,
+        "start": "09:00",
+        "end": "11:45"
+      }
     ],
     "typicalDurationMin": 150
   },
@@ -53,10 +87,39 @@
     "id": "biochem-lab",
     "name": "생화학실습",
     "category": "전공필수",
-    "aliases": ["생화학 실습", "생화실"],
+    "aliases": [
+      "생화학 실습",
+      "생화실"
+    ],
     "slots": [
-      { "weekday": 5, "start": "13:30", "end": "17:45" }
+      {
+        "weekday": 5,
+        "start": "13:30",
+        "end": "17:45"
+      }
     ],
     "typicalDurationMin": 120
+  },
+  {
+    "id": "crime-society",
+    "name": "범죄와사회",
+    "category": "교양",
+    "aliases": [
+      "범사",
+      "범죄와 사회"
+    ],
+    "slots": [
+      {
+        "weekday": 2,
+        "start": "10:30",
+        "end": "11:45"
+      },
+      {
+        "weekday": 4,
+        "start": "10:30",
+        "end": "11:45"
+      }
+    ],
+    "typicalDurationMin": 75
   }
 ]
