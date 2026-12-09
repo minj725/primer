@@ -1,6 +1,7 @@
 import { Button } from '@astryxdesign/core/Button';
 import { Heading } from '@astryxdesign/core/Heading';
 import { APP_NAME, APP_SUBTITLE } from '../config/app';
+import { GroupMenu } from './GroupMenu';
 import primerLogo from '../../favicon.png';
 
 interface HeaderProps {
@@ -9,9 +10,12 @@ interface HeaderProps {
   username: string | null;
   onOpenUpload: () => void;
   onOpenAdmin: () => void;
+  /** 지금 그룹 이름. 있으면 'a Primer project' 자리에 그룹 메뉴 */
+  groupName?: string | null;
+  onLeaveGroup?: () => void;
 }
 
-export function Header({ isAdmin, username, onOpenUpload, onOpenAdmin }: HeaderProps) {
+export function Header({ isAdmin, username, onOpenUpload, onOpenAdmin, groupName, onLeaveGroup }: HeaderProps) {
   return (
     <header className="rec-header">
       <div className="rec-container rec-header-inner">
@@ -24,7 +28,11 @@ export function Header({ isAdmin, username, onOpenUpload, onOpenAdmin }: HeaderP
             <Heading level={3} accessibilityLevel={1} weight="bold">
               {APP_NAME}
             </Heading>
-            <span className="rec-brand-sub">{APP_SUBTITLE}</span>
+            {groupName && onLeaveGroup ? (
+              <GroupMenu groupName={groupName} onLeave={onLeaveGroup} />
+            ) : (
+              <span className="rec-brand-sub">{APP_SUBTITLE}</span>
+            )}
           </div>
         </div>
 
