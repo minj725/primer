@@ -1,6 +1,6 @@
 export const APP_NAME = 'CloverDrive';
 export const APP_SUBTITLE = 'a Primer project';
-export const BUILD_TAG = '261208a';
+export const BUILD_TAG = '261209a';
 
 /** 그룹 링크 ?key=그룹 id. 서버 groups 표와 같게 */
 export const GROUPS: Record<string, string> = {
