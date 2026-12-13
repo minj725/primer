@@ -38,7 +38,7 @@ NEW_CSS = r"""/* 기말 과목별 자료 화면(261214a): 시험 날짜마다 �
 .fi-doc.show{opacity:1;transform:none}
 .fi-doc svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .fi-doc::after{content:"";position:absolute;top:0;bottom:0;left:-30%;width:30%;background:linear-gradient(90deg,transparent,var(--accent-soft),transparent);opacity:0}
-.fi-doc.scan::after{opacity:1;animation:fiScan .55s ease-in-out}
+.fi-doc.scan::after{opacity:1;animation:fiScan .3s ease-in-out}
 @keyframes fiScan{from{left:-30%}to{left:100%}}
 .fi-doc.read{border-color:var(--accent);color:var(--accent)}
 .fi-arrow{flex:none;width:24px;height:24px;color:var(--muted);opacity:0;transition:opacity .3s;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -164,18 +164,18 @@ function playFinalIntro(force){
   const wait=ms=>new Promise((res,rej)=>setTimeout(()=>alive()?res():rej(0),ms));
   (async()=>{try{
     const st=$(".i-state"),docs=$$(".fi-doc");
-    for(const d of docs){d.classList.add("show");await wait(140)}
-    await wait(250);st.className="i-state on";
-    for(const d of docs){d.classList.add("scan");await wait(420);d.classList.add("read")}
+    for(const d of docs){d.classList.add("show");await wait(90)}
+    await wait(120);st.className="i-state on";
+    for(const d of docs){d.classList.add("scan");await wait(260);d.classList.add("read")}
     $(".fi-arrow").classList.add("show");$(".fi-page").classList.add("show");
-    st.textContent="위에서부터 쓰는 중";await wait(380);
+    st.textContent="위에서부터 쓰는 중";await wait(200);
     const lns=$$(".fi-ln");
     for(let i=0;i<FI_LINES.length;i++){const n=lns[i],s=FI_LINES[i].s;n.classList.add("c");
-      for(let k=1;k<=s.length;k++){n.textContent=s.slice(0,k);await wait(FI_LINES[i].h?55:34)}
-      await wait(FI_LINES[i].h?140:90);n.classList.remove("c")}
-    $(".fi-ok").classList.add("show");st.textContent="다 썼어요";await wait(700);
-    $(".i-head").style.opacity="0";$(".fi-stage").style.opacity="0";await wait(250);
-    $(".i-logo").classList.add("show");await wait(1500);end();
+      for(let k=1;k<=s.length;k++){n.textContent=s.slice(0,k);await wait(FI_LINES[i].h?26:17)}
+      await wait(FI_LINES[i].h?60:35);n.classList.remove("c")}
+    $(".fi-ok").classList.add("show");st.textContent="다 썼어요";await wait(450);
+    $(".i-head").style.opacity="0";$(".fi-stage").style.opacity="0";await wait(200);
+    $(".i-logo").classList.add("show");await wait(1700);end();
   }catch(e){}})();
 }
 """
