@@ -20,6 +20,7 @@ NEW_CSS = r"""/* 기말 과목별 자료 화면(261214a): 시험 날짜마다 �
 .fin-u{display:grid;grid-template-columns:2.4em minmax(0,1fr) auto;column-gap:12px;align-items:center;padding:13px 14px;color:var(--ink)}
 .fin-u+.fin-u{border-top:1px solid var(--line)}
 .fin-wk{font-weight:800;font-size:.82rem;color:var(--accent);line-height:1.2;word-break:keep-all}
+.fin-pn{font-size:.72rem;font-weight:800;color:var(--accent);letter-spacing:.03em;line-height:1.2;margin-bottom:1px}
 .fin-t{font-weight:700;font-size:1rem;line-height:1.35;word-break:keep-all}
 .fin-m{font-size:.78rem;color:var(--muted);margin-top:2px;word-break:keep-all;line-height:1.4}
 .fin-pills{display:flex;gap:5px;flex-wrap:nowrap;justify-content:flex-end}
@@ -68,11 +69,11 @@ OLD_UNITS_START = "/* 기말 정리본 단원."
 OLD_UNITS_END = "];\nconst IC_CHEV="
 NEW_UNITS = r"""/* 기말 과목별 자료(261214a). 시험 날짜(y는 2026, md는 월/일)마다 과목을 오전, 오후 순서로.
    과목에 f(자료)가 있으면 알약 버튼으로 열고, 없으면 "준비 중". 알약 이름은 두 글자.
-   m은 회색 한 줄(범위와 문항 수만, 쪽수는 쓰지 않는다). k는 집계 이름(영문).
+   pn은 과목 펫네임(있으면 과목 이름 위에 작은 크림슨 글씨). m은 회색 한 줄(범위와 문항 수만, 쪽수는 쓰지 않는다). k는 집계 이름(영문).
    공개 파일 이름에 교수님 성함을 넣지 않는다. 생화학 PDF는 전 주차가 준비되면 올린다 */
 const TERM_DAYS=[
   {md:"12/15",dw:"화",subs:[
-    {at:"오전",t:"범죄와 사회",k:"crime",m:"전범위, 예상 문제 72문항",f:[
+    {at:"오전",t:"범죄와 사회",pn:"범블비",k:"crime",m:"전범위, 예상 문제 72문항",f:[
       {l:"정리",pdf:"final/crime-society-summary.pdf"},
       {l:"문제",pdf:"final/crime-society-questions.pdf"},
       {l:"해설",pdf:"final/crime-society-answers.pdf"}]}]},
@@ -100,7 +101,7 @@ OLD_HOME_END = "function landing(){"
 NEW_HOME = r"""function finalHome(){
   let touch=false;try{touch=matchMedia("(hover: none) and (pointer: coarse)").matches}catch(e){}
   const row=s=>s.f&&s.f.length
-    ?`<div class="fin-u"><div class="fin-wk">${esc(s.at)}</div><div><div class="fin-t">${esc(s.t)}</div>${s.m?`<div class="fin-m">${esc(s.m)}</div>`:""}</div><div class="fin-pills">${s.f.map(f=>`<a class="fin-p" href="${f.pdf}" target="_blank" rel="noopener" data-fin="${esc(s.k)}" data-kind="${esc(f.l)}" aria-label="${esc(s.t)} ${esc(f.l)} PDF">${esc(f.l)}</a>`).join("")}</div></div>`
+    ?`<div class="fin-u"><div class="fin-wk">${esc(s.at)}</div><div>${s.pn?`<div class="fin-pn">${esc(s.pn)}</div>`:""}<div class="fin-t">${esc(s.t)}</div>${s.m?`<div class="fin-m">${esc(s.m)}</div>`:""}</div><div class="fin-pills">${s.f.map(f=>`<a class="fin-p" href="${f.pdf}" target="_blank" rel="noopener" data-fin="${esc(s.k)}" data-kind="${esc(f.l)}" aria-label="${esc(s.t)} ${esc(f.l)} PDF">${esc(f.l)}</a>`).join("")}</div></div>`
     :`<div class="fin-u is-soon"><div class="fin-wk">${esc(s.at)}</div><div><div class="fin-t">${esc(s.t)}</div></div><span class="fin-soon">준비 중</span></div>`;
   $app.innerHTML=`
   <header class="brand"><div><div class="eyebrow">먼저 보는 작년 기출, 과목별 기말 정리본</div><div class="logo">${LOGO_SYM}먼작기 <span>기말</span></div></div>${hdrR()}</header>
