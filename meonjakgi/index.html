@@ -109,7 +109,7 @@ button.fin-part{background:transparent;font-family:inherit;cursor:pointer}
 .fi-doc.read{border-color:var(--accent);color:var(--accent)}
 .fi-arrow{flex:none;width:24px;height:24px;color:var(--muted);opacity:0;transition:opacity .3s;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .fi-arrow.show{opacity:1}
-.fi-page{position:relative;flex:0 1 200px;min-width:0;aspect-ratio:3/4;border:1.5px solid var(--line);border-radius:10px;background:var(--surface);box-shadow:0 8px 22px rgba(0,0,0,.08);padding:14px 12px;display:flex;flex-direction:column;gap:7px;opacity:0;transform:translateY(6px);transition:opacity .3s,transform .3s}
+.fi-page{position:relative;flex:none;width:min(200px,calc(100vw - 210px));min-height:calc(min(200px,calc(100vw - 210px))*4/3);aspect-ratio:3/4;border:1.5px solid var(--line);border-radius:10px;background:var(--surface);box-shadow:0 8px 22px rgba(0,0,0,.08);padding:14px 12px;display:flex;flex-direction:column;gap:7px;opacity:0;transform:translateY(6px);transition:opacity .3s,transform .3s}
 .fi-page.show{opacity:1;transform:none}
 .fi-ln{font-size:clamp(.62rem,2.6vw,.74rem);line-height:1.35;white-space:nowrap;overflow:hidden;color:var(--ink);min-height:1.35em}
 .fi-ln.h{font-weight:800;color:var(--accent)}
@@ -11887,7 +11887,7 @@ function playFinalIntro(force){
       for(let k=1;k<=s.length;k++){n.textContent=s.slice(0,k);await wait(FI_LINES[i].h?26:17)}
       await wait(FI_LINES[i].h?60:35);n.classList.remove("c")}
     $(".fi-ok").classList.add("show");st.textContent="다 썼어요";await wait(450);
-    $(".i-head").style.opacity="0";$(".fi-stage").style.opacity="0";await wait(200);
+    $(".i-head").style.opacity="0";$(".fi-stage").style.opacity="0";await wait(200);$(".fi-stage").style.display="none";
     $(".i-logo").classList.add("show");await wait(1700);end();
   }catch(e){}})();
 }
