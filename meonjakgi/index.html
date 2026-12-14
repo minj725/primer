@@ -11523,7 +11523,7 @@ function save(){try{localStorage.setItem(LS,JSON.stringify(store))}catch(e){}}
 const gcQ=[];
 function gcFlush(){try{const g=window.goatcounter;while(gcQ.length&&g&&typeof g.count==="function"){const n=gcQ.shift();g.count({path:n,title:n,event:true})}}catch(e){}}
 /* 홍보 채널 꼬리표(?ref=sv|spb|dt): 주소에서 읽기만 한다(저장 안 함). 그 밖의 값은 무시 */
-function gcChan(){try{const m=location.search.match(/[?&]ref=(sv|spb|dt)(?:&|$|#)/);return m?m[1]:""}catch(e){return ""}}
+function gcChan(){try{const m=location.search.match(/[?&]ref=(sv|spb|dt|sv2|spb2|dt2)(?:&|$|#)/);return m?m[1]:""}catch(e){return ""}}
 /* Primer 전환 버튼(#117): 홈 화면(시작, N제, Reels) 머리에만 둔다. 풀이 중에는 없다.
    여는 것(nav-open)과 다른 서비스로 가는 것(nav-go)은 브라우저당 한 번만 센다 */
 const NAV_SW=`<primer-switcher current="meonjakgi" theme-toggle></primer-switcher>`;
