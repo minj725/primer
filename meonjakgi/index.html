@@ -11549,7 +11549,8 @@ const TERM_DAYS=[
       {l:"문제",pdf:"final/crime-society-questions.pdf"},
       {l:"해설",pdf:"final/crime-society-answers.pdf"}]}]},
   {md:"12/16",dw:"수",subs:[
-    {at:"오전",t:"의학유전학",k:"medgen"},
+    {at:"오전",t:"의학유전학",pn:"서유기",k:"medgen",m:"9주차 맛보기, 나머지 주차는 준비 중",f:[
+      {l:"맛보기",pdf:"final/med-genetics-w09-preview.pdf"}]},
     {at:"오후",t:"사회적 뇌와 인간 행동",k:"socbrain"}]},
   {md:"12/18",dw:"금",subs:[
     {at:"오전",t:"생화학",k:"biochem"},
@@ -11646,7 +11647,7 @@ function finalHome(){
   ${footHtml(false)}`;
   bindTop("");
   /* 집계: 과목과 자료별 열기는 누를 때마다, 처음 연 사람 수는 브라우저당 한 번(+ 홍보 채널별) */
-  const KIND={"정리":"sum","문제":"q","해설":"ans"};
+  const KIND={"정리":"sum","문제":"q","해설":"ans","맛보기":"pre"};
   $app.querySelectorAll("a[data-fin]").forEach(a=>a.addEventListener("click",()=>{
     gcEvent("final-pdf_"+a.dataset.fin+"-"+(KIND[a.dataset.kind]||"x"));gcEvent("final-pdf-first","finpdf");const ch=gcChan();if(ch)gcEvent("final-pdf-first_"+ch,"finpdf_"+ch)}));
   const tm=document.getElementById("tomid");if(tm)tm.onclick=()=>setTerm("mid");
