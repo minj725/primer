@@ -38,7 +38,8 @@ else:
 html=html.replace('<meta name="claude:viewport-fit-sides" content="cover">\n','')
 head=('<!doctype html>\n<html lang="ko">\n<head>\n<meta charset="utf-8">\n'
  '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n'
- '<meta name="description" content="먼작기 생화학 N제 — 기출 변형 문제 풀이와 Reels 카드 모드">\n'
+ '<meta name="description" content="이번 기말고사 과목별 정리본과 예상 문제를 모았어요">\n'
+ '<meta property="og:type" content="website">\n<meta property="og:site_name" content="Primer">\n<meta property="og:title" content="Primer 먼작기">\n<meta property="og:description" content="이번 기말고사 과목별 정리본과 예상 문제를 모았어요">\n<meta property="og:url" content="https://minj725.github.io/primer/meonjakgi/">\n<meta property="og:image" content="https://minj725.github.io/primer/primer-logo.png">\n'
  '<script>try{var K="primer_theme_v1",O="mjk-biochem-theme-v1",o=localStorage.getItem(O);if(o!==null){if(localStorage.getItem(K)===null&&(o==="dark"||o==="light"))localStorage.setItem(K,o);localStorage.removeItem(O)}}catch(e){}try{var q=location.search.match(/[?&]theme=(dark|light)/),s=q?q[1]:localStorage.getItem("primer_theme_v1");if(s!=="dark"&&s!=="light")s=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";if(s==="dark")document.documentElement.dataset.theme="dark"}catch(e){}</script>\n'
  '<style>body{margin:0}[hidden]{display:none!important}:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}</style>\n'
  # 방문 집계(#85): GoatCounter. canonical은 주소 뒤 꼬리표(?go=br&ref=…)가 페이지를 가르지 않게 하고, ref 꼬리표는 유입 경로로 기록한다. 홍보 녹화(?promo)는 세지 않는다

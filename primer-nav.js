@@ -14,12 +14,26 @@ window.PRIMER_NAV = {
   // 첫 화면(서비스 고르기). 전환 창 맨 위 Primer 로고를 누르면 여기로 갑니다(같은 탭).
   home: 'https://minj725.github.io/primer/',
   services: [
-    { id: 'meonjakgi', name: '먼작기', desc: '작년 기출 변형 N제와 4초 O/X 릴스', url: 'https://minj725.github.io/primer/meonjakgi/' },
-    { id: 'cloverdrive', name: 'CloverDrive', desc: '과목과 주차별로 모은 강의 녹음', url: 'https://minj725.github.io/primer/cloverdrive/' },
+    { id: 'meonjakgi', name: '먼작기', desc: '과목별 기말 정리본과 예상 문제', url: 'https://minj725.github.io/primer/meonjakgi/' },
+    // showIfSaved: 이 기기 저장소(localStorage)에 이 이름 중 하나라도 값이 있을 때만 목록과 첫 화면에 보입니다.
+    // CloverDrive는 그룹 링크로 연결된 기기(primer_rec_device)나 관리자 PIN을 넣은 기기(primer_rec_admin_pin)에서만 보입니다(2026-12-14).
+    // 노출을 줄이는 것일 뿐 막는 것은 아닙니다. 주소를 아는 사람은 그대로 들어갈 수 있습니다.
+    { id: 'cloverdrive', name: 'CloverDrive', desc: '과목과 주차별로 모은 강의 녹음', url: 'https://minj725.github.io/primer/cloverdrive/', showIfSaved: ['primer_rec_device', 'primer_rec_admin_pin'] },
     // soon: true 면 흐리게 "준비 중"으로 보이고 눌리지 않습니다. beta: true 면 들어갈 수 있고 이름 옆에 "베타"가 붙습니다.
     // Notes Live는 261209a(실시간 전사 최소 판)부터 베타로 공개합니다.
     { id: 'notes-live', name: 'Notes Live', desc: '수업 들으며 쓰는 필기', url: 'https://minj725.github.io/primer/notes-live/', beta: true }
   ]
+};
+
+// 이 기기에서 보여 줄 서비스만 고른다(showIfSaved 조건). current 에 적은 id는 조건과 상관없이 남긴다(그 서비스 화면 안의 "지금 여기" 줄).
+window.PRIMER_NAV.visible = function (current) {
+  var list = Array.isArray(window.PRIMER_NAV.services) ? window.PRIMER_NAV.services : [];
+  return list.filter(function (sv) {
+    if (!sv || !Array.isArray(sv.showIfSaved) || sv.id === current) return true;
+    try {
+      return sv.showIfSaved.some(function (k) { var v = localStorage.getItem(k); return !!(v && v.trim()); });
+    } catch (e) { return false; }
+  });
 };
 
 // 3) 화면 테마: window.PrimerTheme 으로 라이트, 다크, 시스템(기기 설정 따르기)을 고르고 읽습니다.
@@ -179,9 +193,10 @@ window.PRIMER_NAV = {
   PrimerSwitcher.prototype._setup = function () {
     var self = this;
     var current = this.getAttribute('current') || '';
-    var services = cleanServices(window.PRIMER_NAV && window.PRIMER_NAV.services);
-    var others = services.filter(function (s) { return s.id !== current && !s.soon; });
-    // 갈 곳이 자기 하나뿐이면 버튼을 숨긴다
+    var NAV = window.PRIMER_NAV;
+    var services = cleanServices(NAV && (typeof NAV.visible === 'function' ? NAV.visible(current) : NAV.services));
+    var others = services.filter(function (s) { return s.id !== current; });
+    // 목록에 자기 말고 아무것도 없으면 버튼을 숨긴다. "준비 중" 서비스만 있어도 버튼은 남긴다(테마 고르기와 첫 화면 줄이 이 창에 있어서)
     if (!others.length) { this.hidden = true; return; }
     this.hidden = false;
 
