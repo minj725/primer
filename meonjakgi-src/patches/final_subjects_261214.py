@@ -30,6 +30,7 @@ NEW_CSS = r"""/* 기말 과목별 자료 화면(261214a): 시험 날짜마다 �
 .fin-u.is-soon .fin-wk,.fin-u.is-soon .fin-t{color:var(--muted)}
 .fin-soon{font-size:12px;font-weight:700;color:var(--muted);border:1px dashed var(--line);border-radius:999px;padding:3px 10px;white-space:nowrap}
 .fin-day.past{opacity:.55}
+button.fin-part{background:transparent;font-family:inherit;cursor:pointer}
 @media (max-width:360px){.fin-u{column-gap:10px;padding:12px}.fin-p{min-width:40px;padding:0 8px;font-size:12.5px}}
 @media (max-width:330px){.fin-u{grid-template-columns:2.4em minmax(0,1fr)}.fin-pills,.fin-soon{grid-column:2;justify-self:start;margin-top:8px}}
 /* 기말 인트로(261214a): 자료를 훑어 읽고, 종이에 위에서부터 한 줄씩 써 내려간다 */
@@ -87,12 +88,15 @@ const TERM_DAYS=[
       {l:"문제",pdf:"final/social-brain-questions.pdf",dn:"사뇌인_우사기_기출문제편.pdf"},
       {l:"해설",pdf:"final/social-brain-answers.pdf",dn:"사뇌인_우사기_기출해설편.pdf"}]}]},
   {md:"12/18",dw:"금",subs:[
-    {at:"오전",t:"생화학",k:"biochem"},
+    {at:"오전",t:"생화학",k:"biochem",lock:1},
     {at:"오후",t:"생화학실습",pn:"스초생",k:"biolab",m:"전범위, 기출과 예상 문제 46문항",f:[
       {l:"정리",pdf:"final/biochem-lab-summary.pdf",dn:"생화학실습_스초생_전범위정리.pdf"},
       {l:"문제",pdf:"final/biochem-lab-questions.pdf",dn:"생화학실습_스초생_문제편.pdf"},
       {l:"해설",pdf:"final/biochem-lab-answers.pdf",dn:"생화학실습_스초생_해설편.pdf"}]}]}
 ];
+/* lock:1 과목(생화학)은 단원 모드(store.orch, 예전에 켰다 끈 기기 포함)이거나 CloverDrive 그룹(종류 상관없이)에 연결된 기기에만 연다.
+   나머지에게는 "준비 중"으로만 보인다(오케 같은 말은 쓰지 않는다). 숨기기일 뿐 PDF 주소를 막지는 않는다 */
+function finUnlocked(){try{if(store.orch||store.orchOff)return true;const d=JSON.parse(localStorage.getItem("primer_rec_device")||"null");return !!(d&&d.groupId)}catch(e){return false}}
 /* 시험까지 남은 날(한국 시간 기준). 지난 날은 흐리게 */
 function finDday(md){try{const[m,d]=md.split("/").map(Number);
   const now=new Date(Date.now()+9*3600e3);const t0=Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate());
@@ -109,7 +113,9 @@ OLD_HOME_START = "function finalHome(){"
 OLD_HOME_END = "function landing(){"
 NEW_HOME = r"""function finalHome(){
   let touch=false;try{touch=matchMedia("(hover: none) and (pointer: coarse)").matches}catch(e){}
-  const row=s=>s.f&&s.f.length
+  const row=s=>s.f&&s.f.length&&s.lock&&!finUnlocked()
+    ?`<div class="fin-u is-soon"><div class="fin-wk">${esc(s.at)}</div><div>${s.pn?`<div class="fin-pn">${esc(s.pn)}</div>`:""}<div class="fin-t">${esc(s.t)}</div></div><button type="button" class="fin-soon fin-part" aria-label="일부 공개, 여는 방법 보기">일부 공개 ⓘ</button></div>`
+    :s.f&&s.f.length
     ?`<div class="fin-u"><div class="fin-wk">${esc(s.at)}</div><div>${s.pn?`<div class="fin-pn">${esc(s.pn)}</div>`:""}<div class="fin-t">${esc(s.t)}</div>${s.m?`<div class="fin-m">${esc(s.m)}</div>`:""}</div><div class="fin-pills">${s.f.map(f=>`<a class="fin-p" href="${f.pdf}"${f.dn?` download="${esc(f.dn)}"`:""} target="_blank" rel="noopener" data-fin="${esc(s.k)}" data-kind="${esc(f.l)}" aria-label="${esc(s.t)} ${esc(f.l)} PDF">${esc(f.l)}</a>`).join("")}</div></div>`
     :`<div class="fin-u is-soon"><div class="fin-wk">${esc(s.at)}</div><div><div class="fin-t">${esc(s.t)}</div></div><span class="fin-soon">준비 중</span></div>`;
   $app.innerHTML=`
@@ -124,6 +130,7 @@ NEW_HOME = r"""function finalHome(){
   const KIND={"정리":"sum","문제":"q","해설":"ans","맛보기":"pre"};
   $app.querySelectorAll("a[data-fin]").forEach(a=>a.addEventListener("click",()=>{
     gcEvent("final-pdf_"+a.dataset.fin+"-"+(KIND[a.dataset.kind]||"x"));gcEvent("final-pdf-first","finpdf");const ch=gcChan();if(ch)gcEvent("final-pdf-first_"+ch,"finpdf_"+ch)}));
+  $app.querySelectorAll(".fin-part").forEach(b=>b.onclick=()=>{gcEvent("final-part-tap");toast("단톡방 링크로 들어오면 열려요. 안 되면 개발자에게 문의하세요.")});
   const tm=document.getElementById("tomid");if(tm)tm.onclick=()=>setTerm("mid");
 }
 """

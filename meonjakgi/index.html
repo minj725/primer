@@ -94,6 +94,7 @@ header.brand .hdr-r primer-switcher{margin-left:0;align-self:center}
 .fin-u.is-soon .fin-wk,.fin-u.is-soon .fin-t{color:var(--muted)}
 .fin-soon{font-size:12px;font-weight:700;color:var(--muted);border:1px dashed var(--line);border-radius:999px;padding:3px 10px;white-space:nowrap}
 .fin-day.past{opacity:.55}
+button.fin-part{background:transparent;font-family:inherit;cursor:pointer}
 @media (max-width:360px){.fin-u{column-gap:10px;padding:12px}.fin-p{min-width:40px;padding:0 8px;font-size:12.5px}}
 @media (max-width:330px){.fin-u{grid-template-columns:2.4em minmax(0,1fr)}.fin-pills,.fin-soon{grid-column:2;justify-self:start;margin-top:8px}}
 /* 기말 인트로(261214a): 자료를 훑어 읽고, 종이에 위에서부터 한 줄씩 써 내려간다 */
@@ -11566,12 +11567,15 @@ const TERM_DAYS=[
       {l:"문제",pdf:"final/social-brain-questions.pdf",dn:"사뇌인_우사기_기출문제편.pdf"},
       {l:"해설",pdf:"final/social-brain-answers.pdf",dn:"사뇌인_우사기_기출해설편.pdf"}]}]},
   {md:"12/18",dw:"금",subs:[
-    {at:"오전",t:"생화학",k:"biochem"},
+    {at:"오전",t:"생화학",k:"biochem",lock:1},
     {at:"오후",t:"생화학실습",pn:"스초생",k:"biolab",m:"전범위, 기출과 예상 문제 46문항",f:[
       {l:"정리",pdf:"final/biochem-lab-summary.pdf",dn:"생화학실습_스초생_전범위정리.pdf"},
       {l:"문제",pdf:"final/biochem-lab-questions.pdf",dn:"생화학실습_스초생_문제편.pdf"},
       {l:"해설",pdf:"final/biochem-lab-answers.pdf",dn:"생화학실습_스초생_해설편.pdf"}]}]}
 ];
+/* lock:1 과목(생화학)은 단원 모드(store.orch, 예전에 켰다 끈 기기 포함)이거나 CloverDrive 그룹(종류 상관없이)에 연결된 기기에만 연다.
+   나머지에게는 "준비 중"으로만 보인다(오케 같은 말은 쓰지 않는다). 숨기기일 뿐 PDF 주소를 막지는 않는다 */
+function finUnlocked(){try{if(store.orch||store.orchOff)return true;const d=JSON.parse(localStorage.getItem("primer_rec_device")||"null");return !!(d&&d.groupId)}catch(e){return false}}
 /* 시험까지 남은 날(한국 시간 기준). 지난 날은 흐리게 */
 function finDday(md){try{const[m,d]=md.split("/").map(Number);
   const now=new Date(Date.now()+9*3600e3);const t0=Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate());
@@ -11651,7 +11655,9 @@ function bindTop(kind){
 const footHtml=(land)=>`<div class="foot">${land?`<button class="linkbtn" id="tolanding">시작 화면</button>`:""}<button class="linkbtn" id="replay">인트로 다시 보기</button>${a2hsLink()}<span class="build">빌드 ${BUILD}</span><div class="powered">a Primer project</div></div>`;
 function finalHome(){
   let touch=false;try{touch=matchMedia("(hover: none) and (pointer: coarse)").matches}catch(e){}
-  const row=s=>s.f&&s.f.length
+  const row=s=>s.f&&s.f.length&&s.lock&&!finUnlocked()
+    ?`<div class="fin-u is-soon"><div class="fin-wk">${esc(s.at)}</div><div>${s.pn?`<div class="fin-pn">${esc(s.pn)}</div>`:""}<div class="fin-t">${esc(s.t)}</div></div><button type="button" class="fin-soon fin-part" aria-label="일부 공개, 여는 방법 보기">일부 공개 ⓘ</button></div>`
+    :s.f&&s.f.length
     ?`<div class="fin-u"><div class="fin-wk">${esc(s.at)}</div><div>${s.pn?`<div class="fin-pn">${esc(s.pn)}</div>`:""}<div class="fin-t">${esc(s.t)}</div>${s.m?`<div class="fin-m">${esc(s.m)}</div>`:""}</div><div class="fin-pills">${s.f.map(f=>`<a class="fin-p" href="${f.pdf}"${f.dn?` download="${esc(f.dn)}"`:""} target="_blank" rel="noopener" data-fin="${esc(s.k)}" data-kind="${esc(f.l)}" aria-label="${esc(s.t)} ${esc(f.l)} PDF">${esc(f.l)}</a>`).join("")}</div></div>`
     :`<div class="fin-u is-soon"><div class="fin-wk">${esc(s.at)}</div><div><div class="fin-t">${esc(s.t)}</div></div><span class="fin-soon">준비 중</span></div>`;
   $app.innerHTML=`
@@ -11666,6 +11672,7 @@ function finalHome(){
   const KIND={"정리":"sum","문제":"q","해설":"ans","맛보기":"pre"};
   $app.querySelectorAll("a[data-fin]").forEach(a=>a.addEventListener("click",()=>{
     gcEvent("final-pdf_"+a.dataset.fin+"-"+(KIND[a.dataset.kind]||"x"));gcEvent("final-pdf-first","finpdf");const ch=gcChan();if(ch)gcEvent("final-pdf-first_"+ch,"finpdf_"+ch)}));
+  $app.querySelectorAll(".fin-part").forEach(b=>b.onclick=()=>{gcEvent("final-part-tap");toast("단톡방 링크로 들어오면 열려요. 안 되면 개발자에게 문의하세요.")});
   const tm=document.getElementById("tomid");if(tm)tm.onclick=()=>setTerm("mid");
 }
 function landing(){
@@ -11685,7 +11692,7 @@ function landing(){
     if(p){let miss=false; /* #103: 파일이 없으면(404) 눌렀을 때 새 탭 대신 알림. 오프라인 등 다른 실패는 그냥 연다 */
       try{fetch(ORCH_PDF,{method:"HEAD",cache:"no-store"}).then(r=>{if(r.status===404)miss=true}).catch(()=>{})}catch(e){}
       p.onclick=e=>{if(miss){e.preventDefault();toast("분석편 파일이 아직 안 올라왔어요");gcEvent("orch-pdf-missing","orchmiss");return}gcEvent("orch-pdf")}}
-    if(o)o.onclick=()=>{delete store.orch;store.orchOff=1;save();gcEvent("orch-off");toast("단원 모드를 껐어요");landing()}}catch(e){}
+    if(o)o.onclick=()=>orchOffAsk(()=>{delete store.orch;store.orchOff=1;save();gcEvent("orch-off");toast("단원 모드를 껐어요");landing()})}catch(e){}
 }
 
 function njeHome(){
@@ -11884,6 +11891,15 @@ function playFinalIntro(force){
     $(".i-logo").classList.add("show");await wait(1700);end();
   }catch(e){}})();
 }
+/* 오케 끄기 확인(261214): 다시 켜는 법을 먼저 알려 준다 */
+function orchOffAsk(ok){const old=document.getElementById("help");if(old)old.remove();
+  const el=document.createElement("div");el.className="help";el.id="help";el.setAttribute("role","dialog");el.setAttribute("aria-modal","true");el.setAttribute("aria-label","오케 끄기");
+  el.innerHTML=`<div class="help-in"><h2>오케를 끌까요?</h2><div class="note">끄면 오케 전용 분석편과 음표가 사라져요. 다시 켜려면 단톡방에 올라온 먼작기 링크로 들어오세요.</div>
+    <div class="row" style="justify-content:flex-end"><button class="ghost" id="ooxx" type="button">취소</button><button class="primary" id="oook" type="button">끄기</button></div></div>`;
+  document.body.appendChild(el);const close=()=>{el.remove();document.removeEventListener("keydown",k,true)};const k=e=>{if(e.key==="Escape"){e.preventDefault();close()}};
+  document.addEventListener("keydown",k,true);el.addEventListener("click",e=>{if(e.target===el)close()});
+  document.getElementById("ooxx").onclick=close;document.getElementById("oook").onclick=()=>{close();ok()};
+  setTimeout(()=>{try{document.getElementById("ooxx").focus({preventScroll:true})}catch(e){}},30)}
 /* ───────── 공통: 알림, 복사, 이의제기 ───────── */
 let toastT=0;
 function toast(msg){try{let t=document.getElementById("toast");if(!t){t=document.createElement("div");t.id="toast";t.className="toast";t.setAttribute("role","status");document.body.appendChild(t)}
