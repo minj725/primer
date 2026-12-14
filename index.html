@@ -21,7 +21,7 @@
   })();
 </script>
 <title>Primer</title>
-<meta name="description" content="Primer: 먼작기, CloverDrive, Notes Live를 한곳에서 고르는 첫 화면">
+<meta name="description" content="Primer: 먼작기, Notes Live를 한곳에서 고르는 첫 화면">
 <link rel="icon" type="image/png" href="/primer/primer-logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -110,7 +110,6 @@
   <ul class="list" id="list">
     <noscript>
       <li><a class="card" href="/primer/meonjakgi/"><span class="txt"><span class="name">먼작기</span></span></a></li>
-      <li><a class="card" href="/primer/cloverdrive/"><span class="txt"><span class="name">CloverDrive</span></span></a></li>
     </noscript>
   </ul>
 </main>
@@ -123,10 +122,11 @@
   (function () {
     var list = document.getElementById('list');
     var fallback = [
-      { id: 'meonjakgi', name: '먼작기', desc: '과목별 기말 정리본과 예상 문제', url: '/primer/meonjakgi/' },
-      { id: 'cloverdrive', name: 'CloverDrive', desc: '과목과 주차별로 모은 강의 녹음', url: '/primer/cloverdrive/' }
+      { id: 'meonjakgi', name: '먼작기', desc: '과목별 기말 정리본과 예상 문제', url: '/primer/meonjakgi/' }
     ];
-    var services = (window.PRIMER_NAV && Array.isArray(window.PRIMER_NAV.services)) ? window.PRIMER_NAV.services : fallback;
+    // 그룹 전용 서비스(CloverDrive)는 그룹에 연결된 기기에서만 보인다. 걸러 내기는 primer-nav.js 의 PRIMER_NAV.visible 이 한다
+    var NAV = window.PRIMER_NAV;
+    var services = (NAV && typeof NAV.visible === 'function') ? NAV.visible('') : (NAV && Array.isArray(NAV.services)) ? NAV.services : fallback;
     var arrow = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 4.5 13 10l-5.5 5.5"/></svg>';
     function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
     services.forEach(function (sv) {
