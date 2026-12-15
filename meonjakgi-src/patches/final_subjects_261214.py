@@ -30,6 +30,8 @@ NEW_CSS = r"""/* 기말 과목별 자료 화면(261214a): 시험 날짜마다 �
 .fin-u.is-soon .fin-wk,.fin-u.is-soon .fin-t{color:var(--muted)}
 .fin-soon{font-size:12px;font-weight:700;color:var(--muted);border:1px dashed var(--line);border-radius:999px;padding:3px 10px;white-space:nowrap}
 .fin-day.past{opacity:.55}
+.fin-done{display:flex;align-items:flex-start;gap:4px;color:#b8860b;font-weight:700}
+.fin-done svg{flex:none;margin-top:2px;width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 button.fin-part{background:transparent;font-family:inherit;cursor:pointer}
 @media (max-width:360px){.fin-u{column-gap:10px;padding:12px}.fin-p{min-width:40px;padding:0 8px;font-size:12.5px}}
 @media (max-width:330px){.fin-u{grid-template-columns:2.4em minmax(0,1fr)}.fin-pills,.fin-soon{grid-column:2;justify-self:start;margin-top:8px}}
@@ -45,7 +47,7 @@ button.fin-part{background:transparent;font-family:inherit;cursor:pointer}
 .fi-doc.read{border-color:var(--accent);color:var(--accent)}
 .fi-arrow{flex:none;width:24px;height:24px;color:var(--muted);opacity:0;transition:opacity .3s;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .fi-arrow.show{opacity:1}
-.fi-page{position:relative;flex:0 1 200px;min-width:0;aspect-ratio:3/4;border:1.5px solid var(--line);border-radius:10px;background:var(--surface);box-shadow:0 8px 22px rgba(0,0,0,.08);padding:14px 12px;display:flex;flex-direction:column;gap:7px;opacity:0;transform:translateY(6px);transition:opacity .3s,transform .3s}
+.fi-page{position:relative;flex:none;width:min(200px,calc(100vw - 210px));min-height:calc(min(200px,calc(100vw - 210px))*4/3);aspect-ratio:3/4;border:1.5px solid var(--line);border-radius:10px;background:var(--surface);box-shadow:0 8px 22px rgba(0,0,0,.08);padding:14px 12px;display:flex;flex-direction:column;gap:7px;opacity:0;transform:translateY(6px);transition:opacity .3s,transform .3s}
 .fi-page.show{opacity:1;transform:none}
 .fi-ln{font-size:clamp(.62rem,2.6vw,.74rem);line-height:1.35;white-space:nowrap;overflow:hidden;color:var(--ink);min-height:1.35em}
 .fi-ln.h{font-weight:800;color:var(--accent)}
@@ -74,22 +76,22 @@ NEW_UNITS = r"""/* 기말 과목별 자료(261214a). 시험 날짜(y는 2026, md
    공개 파일 이름에 교수님 성함을 넣지 않는다. 생화학 PDF는 전 주차가 준비되면 올린다 */
 const TERM_DAYS=[
   {md:"12/15",dw:"화",subs:[
-    {at:"오전",t:"범죄와 사회",pn:"범블비",k:"crime",m:"전범위, 예상 문제 72문항",f:[
+    {at:"오전",st:"10:30",t:"범죄와 사회",pn:"범블비",k:"crime",m:"전범위, 예상 문제 72문항",f:[
       {l:"정리",pdf:"final/crime-society-summary.pdf",dn:"범죄와사회_범블비_전범위정리.pdf"},
       {l:"문제",pdf:"final/crime-society-questions.pdf",dn:"범죄와사회_범블비_문제편.pdf"},
       {l:"해설",pdf:"final/crime-society-answers.pdf",dn:"범죄와사회_범블비_해설편.pdf"}]}]},
   {md:"12/16",dw:"수",subs:[
-    {at:"오전",t:"의학유전학",pn:"서유기",k:"medgen",m:"전범위, 기출과 예상 문제 70문항",f:[
+    {at:"오전",st:"09:00",t:"의학유전학",pn:"서유기",k:"medgen",m:"전범위, 기출과 예상 문제 70문항",f:[
       {l:"정리",pdf:"final/med-genetics-summary.pdf",dn:"의학유전학_서유기_전범위정리.pdf"},
       {l:"문제",pdf:"final/med-genetics-questions.pdf",dn:"의학유전학_서유기_문제편.pdf"},
       {l:"해설",pdf:"final/med-genetics-answers.pdf",dn:"의학유전학_서유기_해설편.pdf"}]},
-    {at:"오후",t:"사회적 뇌와 인간 행동",pn:"우사기",k:"socbrain",m:"전범위, 기출 문제 42문항",f:[
+    {at:"오후",st:"13:30",t:"사회적 뇌와 인간 행동",pn:"우사기",k:"socbrain",m:"전범위, 기출 문제 42문항",f:[
       {l:"정리",pdf:"final/social-brain-summary.pdf",dn:"사뇌인_우사기_전범위정리.pdf"},
       {l:"문제",pdf:"final/social-brain-questions.pdf",dn:"사뇌인_우사기_기출문제편.pdf"},
       {l:"해설",pdf:"final/social-brain-answers.pdf",dn:"사뇌인_우사기_기출해설편.pdf"}]}]},
   {md:"12/18",dw:"금",subs:[
-    {at:"오전",t:"생화학",k:"biochem",lock:1},
-    {at:"오후",t:"생화학실습",pn:"스초생",k:"biolab",m:"전범위, 기출과 예상 문제 46문항",f:[
+    {at:"오전",st:"09:00",t:"생화학",k:"biochem",lock:1},
+    {at:"오후",st:"13:30",t:"생화학실습",pn:"스초생",k:"biolab",m:"전범위, 기출과 예상 문제 46문항",f:[
       {l:"정리",pdf:"final/biochem-lab-summary.pdf",dn:"생화학실습_스초생_전범위정리.pdf"},
       {l:"문제",pdf:"final/biochem-lab-questions.pdf",dn:"생화학실습_스초생_문제편.pdf"},
       {l:"해설",pdf:"final/biochem-lab-answers.pdf",dn:"생화학실습_스초생_해설편.pdf"}]}]}
@@ -97,6 +99,10 @@ const TERM_DAYS=[
 /* lock:1 과목(생화학)은 단원 모드(store.orch, 예전에 켰다 끈 기기 포함)이거나 CloverDrive 그룹(종류 상관없이)에 연결된 기기에만 연다.
    나머지에게는 "준비 중"으로만 보인다(오케 같은 말은 쓰지 않는다). 숨기기일 뿐 PDF 주소를 막지는 않는다 */
 function finUnlocked(){try{if(store.orch||store.orchOff)return true;const d=JSON.parse(localStorage.getItem("primer_rec_device")||"null");return !!(d&&d.groupId)}catch(e){return false}}
+/* st(시험 시작, 한국 시간)가 지나면 회색 줄을 응원 문구로 바꾼다. 자료 버튼은 그대로 */
+const d0=null;
+function finDone(s){try{if(!s.st||!s.md)return s;const[m,d]=s.md.split("/").map(Number),[h,mi]=s.st.split(":").map(Number);
+  if(Date.now()>=Date.UTC(2026,m-1,d,h-9,mi))return Object.assign({},s,{done:1})}catch(e){}return s}
 /* 시험까지 남은 날(한국 시간 기준). 지난 날은 흐리게 */
 function finDday(md){try{const[m,d]=md.split("/").map(Number);
   const now=new Date(Date.now()+9*3600e3);const t0=Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate());
@@ -113,16 +119,16 @@ OLD_HOME_START = "function finalHome(){"
 OLD_HOME_END = "function landing(){"
 NEW_HOME = r"""function finalHome(){
   let touch=false;try{touch=matchMedia("(hover: none) and (pointer: coarse)").matches}catch(e){}
-  const row=s=>s.f&&s.f.length&&s.lock&&!finUnlocked()
+  const row=s=>(s=finDone(s,d0),s).f&&s.f.length&&s.lock&&!finUnlocked()
     ?`<div class="fin-u is-soon"><div class="fin-wk">${esc(s.at)}</div><div>${s.pn?`<div class="fin-pn">${esc(s.pn)}</div>`:""}<div class="fin-t">${esc(s.t)}</div></div><button type="button" class="fin-soon fin-part" aria-label="일부 공개, 여는 방법 보기">일부 공개 ⓘ</button></div>`
     :s.f&&s.f.length
-    ?`<div class="fin-u"><div class="fin-wk">${esc(s.at)}</div><div>${s.pn?`<div class="fin-pn">${esc(s.pn)}</div>`:""}<div class="fin-t">${esc(s.t)}</div>${s.m?`<div class="fin-m">${esc(s.m)}</div>`:""}</div><div class="fin-pills">${s.f.map(f=>`<a class="fin-p" href="${f.pdf}"${f.dn?` download="${esc(f.dn)}"`:""} target="_blank" rel="noopener" data-fin="${esc(s.k)}" data-kind="${esc(f.l)}" aria-label="${esc(s.t)} ${esc(f.l)} PDF">${esc(f.l)}</a>`).join("")}</div></div>`
+    ?`<div class="fin-u"><div class="fin-wk">${esc(s.at)}</div><div>${s.pn?`<div class="fin-pn">${esc(s.pn)}</div>`:""}<div class="fin-t">${esc(s.t)}</div>${s.done?`<div class="fin-m fin-done">${IC_FI.ok}시험 보느라 고생 많았어요!</div>`:s.m?`<div class="fin-m">${esc(s.m)}</div>`:""}</div><div class="fin-pills">${s.f.map(f=>`<a class="fin-p" href="${f.pdf}"${f.dn?` download="${esc(f.dn)}"`:""} target="_blank" rel="noopener" data-fin="${esc(s.k)}" data-kind="${esc(f.l)}" aria-label="${esc(s.t)} ${esc(f.l)} PDF">${esc(f.l)}</a>`).join("")}</div></div>`
     :`<div class="fin-u is-soon"><div class="fin-wk">${esc(s.at)}</div><div><div class="fin-t">${esc(s.t)}</div></div><span class="fin-soon">준비 중</span></div>`;
   $app.innerHTML=`
   <header class="brand"><div><div class="eyebrow">먼저 보는 작년 기출, 과목별 기말 정리본</div><div class="logo">${LOGO_SYM}먼작기 <span>기말</span></div></div>${hdrR()}</header>
   <div class="note" style="font-size:.95rem;word-break:keep-all">이번 기말고사 과목별 자료를 모았어요. ${touch?"터치해서":"클릭해서"} 다운로드 해보세요.</div>
   <section class="fin-list" aria-label="시험 날짜별 과목">${TERM_DAYS.map(d=>{const dd=finDday(d.md);
-    return `<div class="fin-day${dd.past?" past":""}"><div class="fin-dh">${esc(d.dw)} ${esc(d.md)}${dd.l?`<span class="dd${dd.past?" past":""}">${dd.l}</span>`:""}</div><div class="fin-box">${d.subs.map(row).join("")}</div></div>`}).join("")}</section>
+    return `<div class="fin-day${dd.past?" past":""}"><div class="fin-dh">${esc(d.dw)} ${esc(d.md)}${dd.l?`<span class="dd${dd.past?" past":""}">${dd.l}</span>`:""}</div><div class="fin-box">${d.subs.map(s=>row(Object.assign({},s,{md:d.md}))).join("")}</div></div>`}).join("")}</section>
   <div class="fin-mid">중간고사 N제와 Reels는 <button type="button" id="tomid">중간고사</button>에 그대로 있어요.</div>
   ${footHtml(false)}`;
   bindTop("");
@@ -191,7 +197,7 @@ function playFinalIntro(force){
       for(let k=1;k<=s.length;k++){n.textContent=s.slice(0,k);await wait(FI_LINES[i].h?26:17)}
       await wait(FI_LINES[i].h?60:35);n.classList.remove("c")}
     $(".fi-ok").classList.add("show");st.textContent="다 썼어요";await wait(450);
-    $(".i-head").style.opacity="0";$(".fi-stage").style.opacity="0";await wait(200);
+    $(".i-head").style.opacity="0";$(".fi-stage").style.opacity="0";await wait(200);$(".fi-stage").style.display="none";
     $(".i-logo").classList.add("show");await wait(1700);end();
   }catch(e){}})();
 }
