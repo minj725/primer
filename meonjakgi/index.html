@@ -11668,7 +11668,7 @@ function finalHome(){
     ?`<div class="fin-u is-soon"><div class="fin-wk">${esc(s.at)}</div><div>${s.pn?`<div class="fin-pn">${esc(s.pn)}</div>`:""}<div class="fin-t">${esc(s.t)}</div></div><button type="button" class="fin-soon fin-part" aria-label="일부 공개, 여는 방법 보기">일부 공개 ⓘ</button></div>`
     :s.f&&s.f.length
     ?`<div class="fin-u"><div class="fin-wk">${esc(s.at)}</div><div>${s.pn?`<div class="fin-pn">${esc(s.pn)}</div>`:""}<div class="fin-t">${esc(s.t)}</div>${s.done===1?`<div class="fin-m fin-done">${IC_FI.ok}시험 보느라 고생 많았어요!</div>`:s.done===2&&s.m?`<div class="fin-m fin-ck">${IC_FI.ok}${esc(s.m)}</div>`:s.m?`<div class="fin-m">${esc(s.m)}</div>`:""}</div><div class="fin-pills">${s.f.map(f=>`<a class="fin-p" href="${f.pdf}"${f.dn?` download="${esc(f.dn)}"`:""} target="_blank" rel="noopener" data-fin="${esc(s.k)}" data-kind="${esc(f.l)}" aria-label="${esc(s.t)} ${esc(f.l)} PDF">${esc(f.l)}</a>`).join("")}</div></div>`
-    :`<div class="fin-u is-soon"><div class="fin-wk">${esc(s.at)}</div><div><div class="fin-t">${esc(s.t)}</div></div><span class="fin-soon">준비 중</span></div>`;
+    :`<div class="fin-u is-soon"><div class="fin-wk">${esc(s.at)}</div><div><div class="fin-t">${esc(s.t)}</div></div>${""/* 준비 중 알약 숨김(민재 요청 12/15). 되돌리려면 이 주석을 지우고 다음을 넣기: <span class="fin-soon">준비 중</span> */}</div>`;
   $app.innerHTML=`
   <header class="brand"><div><div class="eyebrow">먼저 보는 작년 기출, 과목별 기말 정리본</div><div class="logo">${LOGO_SYM}먼작기 <span>기말</span></div></div>${hdrR()}</header>
   <div class="note" style="font-size:.95rem;word-break:keep-all">이번 기말고사 과목별 자료를 모았어요. ${touch?"터치해서":"클릭해서"} 다운로드 해보세요.</div>
