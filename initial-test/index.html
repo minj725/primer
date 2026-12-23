@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>이니셜 앱 열기 시험</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f1eee8,#160d10);--card:light-dark(#fffdf9,#21171a);--ink:light-dark(#2b1b1f,#f4eaeb);--sub:light-dark(#6b5a60,#b9a9ae);--line:light-dark(#d5cdc1,#46353b);--brand:light-dark(#8b0029,#ff7d98)}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;word-break:keep-all}
+main{max-width:520px;margin:0 auto;padding:28px 16px 48px}h1{font-size:26px;line-height:1.3;margin:0 0 8px}p{margin:0 0 18px;color:var(--sub)}
+a{display:flex;align-items:center;min-height:56px;margin:10px 0;padding:8px 16px;border:1px solid var(--brand);border-radius:12px;background:var(--card);color:var(--brand);font-weight:600;text-decoration:none}
+a.store{border-color:var(--line);color:var(--ink)}[hidden]{display:none}
+</style></head><body><main>
+<h1>이니셜 앱 열기 시험</h1>
+<p id="how"></p>
+<div id="android" hidden>
+<a href="intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=com.sktelecom.myinitial;S.browser_fallback_url=https%3A%2F%2Fplay.google.com%2Fstore%2Fapps%2Fdetails%3Fid%3Dcom.sktelecom.myinitial;end">1번. 앱 바로 열기</a>
+<a class="store" href="https://play.google.com/store/apps/details?id=com.sktelecom.myinitial">2번. Play 스토어로 가기</a></div>
+<div id="iphone" hidden>
+<!-- 1번부터 3번은 공개된 주소를 찾지 못해 앱 이름으로 짐작한 후보 -->
+<a href="initial://">1번. 후보 주소 initial</a>
+<a href="myinitial://">2번. 후보 주소 myinitial</a>
+<a href="sktinitial://">3번. 후보 주소 sktinitial</a>
+<a class="store" href="https://apps.apple.com/kr/app/id1500820663">4번. App Store로 가기</a></div>
+</main><script>
+// 폰 종류에 맞는 버튼만 보여 준다
+const u = navigator.userAgent, android = /Android/i.test(u), iphone = /iPhone|iPad|iPod/i.test(u);
+document.getElementById('android').hidden = !android; document.getElementById('iphone').hidden = !iphone;
+document.getElementById('how').textContent = android ? '이니셜 앱이 깔린 폰에서 1번부터 눌러 보세요. 이니셜이 바로 열리는지, Play 스토어로 가는지 보면 돼요.'
+  : iphone ? 'Safari에서 1번부터 차례로 눌러 보세요. 1번부터 3번은 짐작한 주소라 "주소가 유효하지 않습니다"라고 나올 수 있어요. 이니셜이 바로 열리는 번호가 있는지 보면 돼요.'
+  : '이 시험은 이니셜 앱이 깔린 폰에서 열어 주세요.';
+</script></body></html>
