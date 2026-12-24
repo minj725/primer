@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>음성인식 시험</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f1eee8,#160d10);--card:light-dark(#fffdf9,#21171a);--ink:light-dark(#2b1b1f,#f4eaeb);--sub:light-dark(#6b5a60,#b9a9ae);--line:light-dark(#d5cdc1,#46353b);--brand:light-dark(#8b0029,#ff7d98);--on:light-dark(#fff,#2b0a13)}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;word-break:keep-all}
+main{max-width:520px;margin:0 auto;padding:28px 16px 48px}h1{font-size:26px;line-height:1.3;margin:0 0 8px}h2{font-size:17px;margin:28px 0 8px}p{margin:0 0 18px;color:var(--sub)}
+button{font:inherit;font-weight:600;cursor:pointer;border-radius:12px;border:1px solid var(--brand);background:var(--card);color:var(--brand)}
+#mic{width:100%;min-height:64px;font-size:19px;background:var(--brand);color:var(--on)}#mic[aria-pressed=true]{background:var(--card);color:var(--brand);border-width:2px}
+button:focus-visible{outline:3px solid var(--brand);outline-offset:3px}
+#state{margin:12px 0;color:var(--ink);font-weight:600}
+#text{min-height:84px;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--card);font-size:21px;line-height:1.45;overflow-wrap:anywhere}#text:empty::before{content:"말하면 여기에 글자가 나와요";color:var(--sub);font-size:17px}
+ol{margin:0;padding-left:22px}#log{font-size:14px;color:var(--sub);font-variant-numeric:tabular-nums;list-style:none;padding:0}
+#copy{min-height:44px;padding:0 16px;margin-top:12px}.note{font-size:15px;margin-top:28px}[hidden]{display:none}
+</style></head><body><main>
+<h1>음성인식 시험</h1>
+<p id="how">마이크를 켜고 "안암역에서 313호 강의실"처럼 말해 보세요. 듣는 도중에 끄기도 눌러 보세요.</p>
+<button id="mic" type="button" aria-pressed="false">마이크 켜기</button>
+<p id="state" role="status">꺼져 있어요</p>
+<div id="text" aria-live="polite"></div>
+<section id="past" hidden><h2>지금까지 알아들은 말</h2><ol id="list"></ol></section>
+<section id="logs" hidden><h2>시험 기록</h2><ul id="log"></ul><button id="copy" type="button">기록 복사하기</button></section>
+<p class="note">이 페이지는 목소리를 저장하지 않아요. 다만 글자로 바꾸는 일은 브라우저가 하기 때문에, 목소리가 애플이나 구글 서버로 갈 수 있어요.</p>
+</main><script>
+const $ = id => document.getElementById(id), SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const WHY = { 'not-allowed': '마이크가 허용되지 않았어요. 브라우저 설정에서 마이크를 허용해 주세요.', 'service-not-allowed': '이 브라우저나 기기에서 받아쓰기가 꺼져 있어요. 아이폰은 설정의 일반, 키보드에서 받아쓰기를 켜 주세요.', 'no-speech': '말소리가 들리지 않아서 꺼졌어요.', 'audio-capture': '마이크를 찾지 못했어요.', network: '인터넷 연결 때문에 꺼졌어요.', 'language-not-supported': '이 브라우저는 한국어 받아쓰기를 못 해요.' };
+let now = null;                                            // 지금 듣고 있는 한 번. 꺼져 있으면 null
+const start = Date.now(), lines = [];
+function log(t) {
+  const line = ((Date.now() - start) / 1000).toFixed(1) + '초  ' + t; lines.push(line);
+  const li = document.createElement('li'); li.textContent = line; $('log').append(li); $('logs').hidden = false;
+}
+function show(on, t) { $('mic').textContent = on ? '마이크 끄기' : '마이크 켜기'; $('mic').setAttribute('aria-pressed', on); $('state').textContent = t; }
+// 한 번 듣기를 끝낸다. 브라우저가 끝났다고 두 번 알려도 한 번만 처리한다
+function finish(me, how) {
+  if (now !== me) return;
+  now = null; me.timers.forEach(clearTimeout);
+  if (me.text) { const li = document.createElement('li'); li.textContent = me.text; $('list').append(li); $('past').hidden = false; }
+  log('꺼짐: ' + how); show(false, WHY[me.why] || (me.why && me.why !== 'aborted' ? '오류로 꺼졌어요: ' + me.why : '꺼져 있어요'));
+}
+function listen() {
+  const rec = new SR(), me = now = { rec, text: '', why: '', timers: [], stopping: false };
+  rec.lang = 'ko-KR'; rec.interimResults = true; rec.continuous = false;
+  rec.onstart = () => { if (now === me && !me.stopping) { log('듣기 시작'); show(true, '듣는 중이에요'); } };
+  rec.onresult = e => { if (now !== me) return; me.text = [...e.results].map(r => r[0].transcript).join(' ').trim(); $('text').textContent = me.text; if (e.results[e.results.length - 1].isFinal) log('알아들음: ' + me.text); };
+  rec.onerror = e => { me.why = e.error; log('오류: ' + e.error); };
+  rec.onend = () => finish(me, me.stopping ? '끄기를 눌러서' : '브라우저가 스스로');
+  $('text').textContent = ''; log('켜기 누름'); show(true, '마이크를 켜는 중이에요');
+  try { rec.start(); } catch (e) { me.why = e.name; finish(me, '켜지 못함'); }
+}
+// 끄기: 먼저 부드럽게 멈추고, 1초 안에 안 꺼지면 강제로 끊고, 그래도 답이 없으면 화면이라도 꺼짐으로 돌린다
+function stop() {
+  const me = now; if (me.stopping) return;
+  me.stopping = true; log('끄기 누름'); show(true, '끄는 중이에요');
+  try { me.rec.stop(); } catch {}
+  me.timers.push(setTimeout(() => { log('바로 안 꺼져서 강제로 끊음'); try { me.rec.abort(); } catch {} }, 1000),
+    setTimeout(() => finish(me, '브라우저가 답이 없어 화면만 끔'), 2000));
+}
+$('mic').onclick = () => now ? stop() : listen();
+// 다른 앱으로 넘어가면 듣기를 멈춘다
+document.addEventListener('visibilitychange', () => { if (document.hidden && now) stop(); });
+$('copy').onclick = async () => { const t = [navigator.userAgent, ...lines].join('\n'); try { await navigator.clipboard.writeText(t); $('copy').textContent = '복사했어요'; } catch { $('copy').textContent = '복사하지 못했어요'; } setTimeout(() => $('copy').textContent = '기록 복사하기', 2000); };
+if (!SR) { $('mic').hidden = true; show(false, '이 브라우저에는 음성인식이 없어요. 아이폰은 사파리, 다른 기기는 크롬에서 열어 주세요.'); }
+</script></body></html>
