@@ -1,2 +1,2 @@
 { "name": "의대 길찾기", "short_name": "의대 길찾기", "description": "고려대학교 의과대학 건물 안팎의 길을 3D로 찾아 주는 비공식 지도", "lang": "ko", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#f1eee8", "theme_color": "#f1eee8",
-  "icons": [ { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }, { "src": "icon-180.png", "sizes": "180x180", "type": "image/png" }, { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" } ] }
+  "icons": [ { "src": "icon-180.png", "sizes": "180x180", "type": "image/png" }, { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" } ] }
