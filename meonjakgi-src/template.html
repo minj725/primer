@@ -75,6 +75,16 @@ header.brand .hdr-r primer-switcher{margin-left:0;align-self:center}
 .fin-u.is-soon .fin-wk,.fin-u.is-soon .fin-t{color:var(--muted)}
 .fin-soon{font-size:12px;font-weight:700;color:var(--muted);border:1px dashed var(--line);border-radius:999px;padding:3px 10px;white-space:nowrap}
 .fin-day.past{opacity:.55}
+.fin-u.prem{background:#1b1114;color:#f3ece4;position:relative;overflow:hidden}
+.fin-u.prem::after{content:"";position:absolute;inset:0;background:radial-gradient(120% 90% at 100% 0,rgba(214,166,90,.28),transparent 60%);pointer-events:none}
+.fin-u.prem .fin-wk{color:#d6a65a}.fin-u.prem .fin-t{color:#fff}.fin-u.prem .fin-pn{color:#d6a65a;font-family:Georgia,"Times New Roman",serif;font-style:italic;letter-spacing:.02em}
+.fin-u.prem .fin-m{color:#bfb2a8}.fin-u.prem .fin-p{position:relative;z-index:1;border-color:#d6a65a;color:#1b1114;background:#d6a65a}
+.prem-ov{position:fixed;inset:0;background:rgba(20,11,14,.72);display:grid;place-items:center;z-index:99;backdrop-filter:blur(3px)}
+.prem-c{width:min(340px,86vw);background:#1b1114;color:#f3ece4;border-radius:18px;padding:30px 24px 22px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+.prem-c .k{font-size:.72rem;letter-spacing:.18em;color:#d6a65a;font-weight:800}
+.prem-c .n{font-family:Georgia,"Times New Roman",serif;font-style:italic;font-size:1.7rem;margin:10px 0 4px;color:#fff}
+.prem-c .s{font-size:.9rem;color:#bfb2a8;line-height:1.55;word-break:keep-all}
+.prem-c button{margin-top:18px;width:100%;height:44px;border:0;border-radius:999px;background:#d6a65a;color:#1b1114;font-weight:800;font-size:15px;font-family:inherit;cursor:pointer}
 .fin-done{display:flex;align-items:flex-start;gap:4px;color:#b8860b;font-weight:700}
 .fin-ck{display:flex;align-items:flex-start;gap:4px}.fin-ck svg{flex:none;margin-top:2px;width:13px;height:13px;fill:none;stroke:#b8860b;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 .fin-done svg{flex:none;margin-top:2px;width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
@@ -656,15 +666,34 @@ const TERM_DAYS=[
       {l:"문제",pdf:"final/social-brain-questions.pdf",dn:"사뇌인_우사기_기출문제편.pdf"},
       {l:"해설",pdf:"final/social-brain-answers.pdf",dn:"사뇌인_우사기_기출해설편.pdf"}]}]},
   {md:"12/18",dw:"금",subs:[
-    {at:"오전",st:"09:00",t:"생화학",k:"biochem",lock:1},
+    {at:"오전",st:"09:00",t:"생화학",pn:"생상스",k:"biochem",lock:1,prem:"Saint-Saëns 5.5 Max",m:"생상스, 생화학 상위권 스킬",f:[
+      {l:"정리",priv:"biochem-summary.pdf",dn:"생화학_생상스_전범위정리.pdf"},
+      {l:"문제",priv:"biochem-questions.pdf",dn:"생화학_생상스_문제편.pdf"},
+      {l:"해설",priv:"biochem-answers.pdf",dn:"생화학_생상스_해설편.pdf"}]},
     {at:"오후",st:"13:30",t:"생화학실습",pn:"스초생",k:"biolab",m:"전범위, 기출과 예상 문제 46문항",f:[
       {l:"정리",pdf:"final/biochem-lab-summary.pdf",dn:"생화학실습_스초생_전범위정리.pdf"},
       {l:"문제",pdf:"final/biochem-lab-questions.pdf",dn:"생화학실습_스초생_문제편.pdf"},
       {l:"해설",pdf:"final/biochem-lab-answers.pdf",dn:"생화학실습_스초생_해설편.pdf"}]}]}
 ];
-/* lock:1 과목(생화학)은 단원 모드(store.orch, 예전에 켰다 끈 기기 포함)이거나 CloverDrive 그룹(종류 상관없이)에 연결된 기기에만 연다.
-   나머지에게는 "준비 중"으로만 보인다(오케 같은 말은 쓰지 않는다). 숨기기일 뿐 PDF 주소를 막지는 않는다 */
-function finUnlocked(){try{if(store.orch||store.orchOff)return true;const d=JSON.parse(localStorage.getItem("primer_rec_device")||"null");return !!(d&&d.groupId)}catch(e){return false}}
+/* lock:1 과목(생화학)의 PDF는 공개 저장소가 아니라 Supabase 비공개 버킷 mjk-final에 둔다(priv = 버킷 안 파일 이름).
+   Edge Function mjk-pdf가 CloverDrive 그룹 기기 키(primer_rec_device.key)를 서버 devices 표에서 확인한 뒤 60초짜리 서명 주소를 준다.
+   단원 모드만 켠 기기는 서버에 기록이 없어 못 받는다(민재 결정 2026-12-14). 나머지에게는 "일부 공개"로 보인다.
+   버킷에 아직 안 올라온 파일은 빼고 보여 주고, 하나도 없으면 모두에게 "준비 중" */
+const PRIV_FN="https://osiwhkjimccznobsejsr.supabase.co/functions/v1/mjk-pdf";
+function cdKey(){try{const d=JSON.parse(localStorage.getItem("primer_rec_device")||"null");return d&&d.groupId&&d.key?String(d.key):""}catch(e){return ""}}
+function privCall(body){return fetch(PRIV_FN,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)}).then(r=>r.json().catch(()=>({})).then(j=>({s:r.status,j})))}
+let privList=null,privAsked=false; /* 버킷에 올라온 파일 이름. null = 아직 모름 */
+function loadPrivList(){if(privAsked)return;privAsked=true;
+  privCall({list:1}).then(({j})=>{privList=Array.isArray(j.files)?j.files:[];if(term==="final"&&document.querySelector(".fin-list"))finalHome()}).catch(()=>{})}
+function privOpen(a){const key=cdKey();if(!key){toast("단톡방의 CloverDrive 링크로 한 번 들어오면 열려요.");return}
+  if(a.dataset.busy)return;a.dataset.busy="1";a.setAttribute("aria-busy","true");
+  privCall({key,file:a.dataset.priv,dn:a.dataset.dn||""}).then(({s,j})=>{
+    if(s===200&&j.url){location.href=j.url;return}
+    if(s===403){gcEvent("final-priv-denied");toast("이 기기는 그룹 확인이 안 돼요. 단톡방의 CloverDrive 링크로 다시 들어와 주세요.")}
+    else if(s===404)toast("이 파일은 아직 안 올라왔어요");
+    else toast("잠깐 문제가 생겼어요. 다시 눌러 주세요.")})
+  .catch(()=>toast("인터넷 연결을 확인하고 다시 눌러 주세요."))
+  .finally(()=>{delete a.dataset.busy;a.removeAttribute("aria-busy")})}
 /* st(시험 시작, 한국 시간)가 지나면 회색 줄을 응원 문구로 바꾼다. 자료 버튼은 그대로 */
 const d0=null;
 /* 12/25 13:30(한국 시간)부터는 응원 문구를 거두고, 원래 회색 줄 앞에 금색 체크만 남긴다(done:2) */
@@ -751,11 +780,15 @@ function bindTop(kind){
 const footHtml=(land)=>`<div class="foot">${land?`<button class="linkbtn" id="tolanding">시작 화면</button>`:""}<button class="linkbtn" id="replay">인트로 다시 보기</button>${a2hsLink()}<span class="build">빌드 ${BUILD}</span><div class="powered">a Primer project</div></div>`;
 function finalHome(){
   let touch=false;try{touch=matchMedia("(hover: none) and (pointer: coarse)").matches}catch(e){}
-  const row=s=>(s=finDone(s,d0),s).f&&s.f.length&&s.lock&&!finUnlocked()
-    ?`<div class="fin-u is-soon"><div class="fin-wk">${esc(s.at)}</div><div>${s.pn?`<div class="fin-pn">${esc(s.pn)}</div>`:""}<div class="fin-t">${esc(s.t)}</div></div><button type="button" class="fin-soon fin-part" aria-label="일부 공개, 여는 방법 보기">일부 공개 ⓘ</button></div>`
+  if(TERM_DAYS.some(d=>d.subs.some(s=>s.f&&s.f.some(f=>f.priv))))loadPrivList();
+  const has=s=>{if(!s.f)return null;const f=s.f.filter(f=>!f.priv||(privList&&privList.includes(f.priv)));return f.length?Object.assign({},s,{f}):null};
+  const row=s1=>{const s0=finDone(s1,d0),s=has(s0)||Object.assign({},s0,{f:null});return s.f&&s.lock&&!cdKey()
+    ?`<div class="fin-u is-soon"><div class="fin-wk">${esc(s.at)}</div><div><div class="fin-t">${esc(s.t)}</div></div><button type="button" class="fin-soon fin-part" aria-label="일부 공개, 여는 방법 보기">일부 공개 ⓘ</button></div>`
     :s.f&&s.f.length
-    ?`<div class="fin-u"><div class="fin-wk">${esc(s.at)}</div><div>${s.pn?`<div class="fin-pn">${esc(s.pn)}</div>`:""}<div class="fin-t">${esc(s.t)}</div>${s.done===1?`<div class="fin-m fin-done">${IC_FI.ok}시험 보느라 고생 많았어요!</div>`:s.done===2&&s.m?`<div class="fin-m fin-ck">${IC_FI.ok}${esc(s.m)}</div>`:s.m?`<div class="fin-m">${esc(s.m)}</div>`:""}</div><div class="fin-pills">${s.f.map(f=>`<a class="fin-p" href="${f.pdf}"${f.dn?` download="${esc(f.dn)}"`:""} target="_blank" rel="noopener" data-fin="${esc(s.k)}" data-kind="${esc(f.l)}" aria-label="${esc(s.t)} ${esc(f.l)} PDF">${esc(f.l)}</a>`).join("")}</div></div>`
-    :`<div class="fin-u is-soon"><div class="fin-wk">${esc(s.at)}</div><div><div class="fin-t">${esc(s.t)}</div></div>${""/* 준비 중 알약 숨김(민재 요청 12/15). 되돌리려면 이 주석을 지우고 다음을 넣기: <span class="fin-soon">준비 중</span> */}</div>`;
+    ?`<div class="fin-u${s.prem?" prem":""}"><div class="fin-wk">${esc(s.at)}</div><div>${s.prem?`<div class="fin-pn">${esc(s.prem)}</div>`:s.pn?`<div class="fin-pn">${esc(s.pn)}</div>`:""}<div class="fin-t">${esc(s.t)}</div>${s.done===1?`<div class="fin-m fin-done">${IC_FI.ok}시험 보느라 고생 많았어요!</div>`:s.done===2&&s.m?`<div class="fin-m fin-ck">${IC_FI.ok}${esc(s.m)}</div>`:s.m?`<div class="fin-m">${esc(s.m)}</div>`:""}</div><div class="fin-pills">${s.f.map(f=>f.priv
+      ?`<a class="fin-p" href="#" data-priv="${esc(f.priv)}"${f.dn?` data-dn="${esc(f.dn)}"`:""} data-fin="${esc(s.k)}" data-kind="${esc(f.l)}" aria-label="${esc(s.t)} ${esc(f.l)} PDF">${esc(f.l)}</a>`
+      :`<a class="fin-p" href="${f.pdf}"${f.dn?` download="${esc(f.dn)}"`:""} target="_blank" rel="noopener" data-fin="${esc(s.k)}" data-kind="${esc(f.l)}" aria-label="${esc(s.t)} ${esc(f.l)} PDF">${esc(f.l)}</a>`).join("")}</div></div>`
+    :`<div class="fin-u is-soon"><div class="fin-wk">${esc(s.at)}</div><div><div class="fin-t">${esc(s.t)}</div></div>${""/* 준비 중 알약 숨김(민재 요청 12/15). 되돌리려면 이 주석을 지우고 다음을 넣기: <span class="fin-soon">준비 중</span> */}</div>`};
   $app.innerHTML=`
   <header class="brand"><div><div class="eyebrow">먼저 보는 작년 기출, 과목별 기말 정리본</div><div class="logo">${LOGO_SYM}먼작기 <span>기말</span></div></div>${hdrR()}</header>
   <div class="note" style="font-size:.95rem;word-break:keep-all">이번 기말고사 과목별 자료를 모았어요. ${touch?"터치해서":"클릭해서"} 다운로드 해보세요.</div>
@@ -768,7 +801,12 @@ function finalHome(){
   const KIND={"정리":"sum","문제":"q","해설":"ans","맛보기":"pre"};
   $app.querySelectorAll("a[data-fin]").forEach(a=>a.addEventListener("click",()=>{
     gcEvent("final-pdf_"+a.dataset.fin+"-"+(KIND[a.dataset.kind]||"x"));gcEvent("final-pdf-first","finpdf");const ch=gcChan();if(ch)gcEvent("final-pdf-first_"+ch,"finpdf_"+ch)}));
-  $app.querySelectorAll(".fin-part").forEach(b=>b.onclick=()=>{gcEvent("final-part-tap");toast("단톡방 링크로 들어오면 열려요. 안 되면 개발자에게 문의하세요.")});
+  /* 대상 기기가 생상스를 처음 볼 때 한 번만 여는 창(store.premF) */
+  if($app.querySelector(".fin-u.prem")&&!store.premF&&!document.querySelector(".prem-ov")){store.premF=1;save();gcEvent("final-prem-intro");
+    document.body.insertAdjacentHTML("beforeend",`<div class="prem-ov" role="dialog" aria-modal="true" aria-label="생상스가 열렸어요"><div class="prem-c"><div class="k">UNLOCKED ON THIS DEVICE</div><div class="n">Saint-Saëns 5.5 Max</div><div class="s">생상스, 생화학 상위권 스킬이<br>이 기기에 열렸어요.</div><button type="button">열어 보기</button></div></div>`);
+    const ov=document.querySelector(".prem-ov");ov.onclick=e=>{if(e.target===ov||e.target.tagName==="BUTTON")ov.remove()}}
+  $app.querySelectorAll("a[data-priv]").forEach(a=>a.addEventListener("click",e=>{e.preventDefault();privOpen(a)}));
+  $app.querySelectorAll(".fin-part").forEach(b=>b.onclick=()=>{gcEvent("final-part-tap");toast(store.orch||store.orchOff?"단톡방의 CloverDrive 링크로 한 번 들어오면 열려요.":"단톡방 링크로 들어오면 열려요. 안 되면 개발자에게 문의하세요.")});
   const tm=document.getElementById("tomid");if(tm)tm.onclick=()=>setTerm("mid");
 }
 function landing(){
