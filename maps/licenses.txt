@@ -12,6 +12,7 @@
 | 바깥 건물, 길, 숲 | src/city.js, src/outdoor.js | OpenStreetMap contributors | ODbL 1.0 | 화면에 출처 적기, 이 자료는 같은 조건으로 공개하기(osm-data.json) |
 | 바깥 길의 높이 | src/city.js, src/outdoor.js | 서울 열린데이터광장 등고선과 표고점(OA-22241) | 출처를 적으면 자유 이용 | "서울특별시 공공데이터"라고 적기 |
 | 학교 앞 거리의 건물과 길 | src/street.js | Overture Maps 2026-12-16.0(OpenStreetMap, Qian Shi 외 동아시아 건물 자료 doi:10.5281/zenodo.8174931) | ODbL 1.0, CC BY 4.0 | 화면에 출처 적기, 이 자료는 같은 조건으로 공개하기 |
+| 안암역 화장실의 층과 자리 | src/outdoor.js의 UNDER | 서울교통공사 역이용안내도(2026-08-31, data.go.kr 15004974), 역사공중화장실정보(2026-02-12, data.go.kr 15044453) | 이용허락범위 제한 없음 | 화면에 출처 적기. 안내도 그림은 넣지 않고 사실만 옮김 |
 | 문캠과 이캠의 건물, 길, 문 | src/campus.js | OpenStreetMap contributors | ODbL 1.0 | 화면에 출처 적기, 이 자료는 같은 조건으로 공개하기(osm-data.json) |
 | 바깥 단계 카드의 길 이름 | src/names.js | OpenStreetMap contributors | ODbL 1.0 | 화면에 출처 적기, 이 자료는 같은 조건으로 공개하기 |
 | 문캠과 이캠의 건물 이름, 층수, 편의시설 | src/campus.js | 고려대학교 누리집 캠퍼스맵, 도서관 누리집 | 이용 조건이 따로 적혀 있지 않음 | 사실만 옮겼고 그림과 설명글은 쓰지 않음. 공개 전에 학교에 묻기 |
